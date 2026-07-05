@@ -17,7 +17,7 @@ import { TatAreaImage } from "@/components/TatAreaImage";
 
 type Area = {
   key: string; th: string; en: string; zone: string; tier: string;
-  tempC: number; rainProb: number; score: number; verdict: SkyVerdict;
+  lat: number; lng: number; tempC: number; rainProb: number; score: number; verdict: SkyVerdict;
 };
 
 const VDOT: Record<SkyVerdict, string> = {
