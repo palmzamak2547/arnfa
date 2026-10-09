@@ -48,6 +48,17 @@ describe("Travel Mode Choice MNL Model tests", () => {
     expect(result.reason.en.toLowerCase()).toContain("senior");
   });
 
+  it("Senior Traveler - short distance in the rain -> not forced to walk either", () => {
+    const result = selectTravelMode({
+      distanceMeters: 400,
+      rainProb: 0.8,
+      trafficRiskScore: 10,
+      travelerProfile: "senior",
+    });
+    expect(result.recommendedMode).not.toBe("walk");
+    expect(result.probabilities.walk).toBeLessThan(result.probabilities.taxi);
+  });
+
   it("Commuter - medium distance, high traffic risk -> Transit recommended to save time", () => {
     const result = selectTravelMode({
       distanceMeters: 2500,

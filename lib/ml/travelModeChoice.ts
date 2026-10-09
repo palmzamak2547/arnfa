@@ -117,8 +117,13 @@ export function selectTravelMode(input: ModeChoiceInput): ModeChoiceResult {
   if (distanceMeters > 2000 && recommendedMode === "walk") {
     recommendedMode = probabilities.transit > probabilities.taxi ? "transit" : "taxi";
   } else if (distanceMeters <= 400) {
-    // Sanity check: Walk for very short distances
-    recommendedMode = "walk";
+    // Sanity check: a stroll is fine for very short distances — but only for someone
+    // who WANTS to walk. Seniors explicitly avoid walking effort and heavy rain
+    // makes a 400m walk miserable; forcing "walk" on them contradicts the model,
+    // so the override only applies when the profile doesn't argue against it.
+    if (travelerProfile !== "senior" && rainProb < 0.3 && probabilities.walk > 0.15) {
+      recommendedMode = "walk";
+    }
   }
 
   // 6. Generate explanatory reason

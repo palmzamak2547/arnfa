@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "seed": "node scripts/seed-district.mjs",
+    "crowd-index": "node scripts/gen-crowd-index.mjs",
     "build:graph": "python3 scripts/build_transit_graph.py"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { districtMeta } from "@/lib/poi/districts";
 import { scoreDay } from "@/lib/where/rank";
+import { getAreaCrowd } from "@/lib/poi/crowdArea";
 import { rateLimit, clientIp, tooMany } from "@/lib/ratelimit";
 import { skyVerdict, type SkyVerdict } from "@/lib/core/skyScore";
 
@@ -63,8 +64,17 @@ export async function GET(req: NextRequest) {
     if (!r.ok) return NextResponse.json({ error: `forecast_${r.status}` }, { status: 502 });
     const data = await r.json();
     const arr = Array.isArray(data) ? data : [data];
+    // Flywheel READ-BACK: the same crowd verdicts /plan uses, folded up per area —
+    // so a saved area shows "N visitors confirmed this" next to its best day.
+    // Metadata only: it never changes which day is best (that stays sky-only).
+    const crowd = await getAreaCrowd();
     const areas = metas
-      .map((m, i) => { const b = bestDay(arr[i]); return b ? { key: m.key, th: m.th, en: m.en, ...b } : null; })
+      .map((m, i) => {
+        const b = bestDay(arr[i]);
+        if (!b) return null;
+        const c = crowd?.get(m.key);
+        return { key: m.key, th: m.th, en: m.en, ...b, ...(c ? { crowd: c } : {}) };
+      })
       .filter(Boolean);
     return NextResponse.json({ areas }, { headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" } });
   } catch {

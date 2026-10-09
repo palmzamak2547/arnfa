@@ -12,7 +12,19 @@ import { SKY_VERDICT_TH, SKY_VERDICT_EN, type SkyVerdict } from "@/lib/core/skyS
  * in-app watchlist that re-reads the live forecast each visit. Self-hides when empty.
  */
 
-type Best = { key: string; th: string; en: string; dayOffset: number; date: string; verdict: SkyVerdict; rainProb: number };
+type Crowd = { n: number; okRate: number; rainN: number; rainOkRate: number | null };
+type Best = { key: string; th: string; en: string; dayOffset: number; date: string; verdict: SkyVerdict; rainProb: number; crowd?: Crowd };
+
+/** The moat, made visible: how many real visitor verdicts stand behind a spot. */
+function CrowdChip({ crowd, en }: { crowd: Crowd | undefined; en: boolean }) {
+  if (!crowd || crowd.n < 3) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-success" title={en ? "refined by real visitors" : "ปรับจากฟีดแบ็กจริงของคนที่ไปมา"}>
+      <span aria-hidden>✦</span>
+      {en ? `${crowd.n} visitors` : `${crowd.n} ครั้ง`}
+    </span>
+  );
+}
 
 const VDOT: Record<SkyVerdict, string> = {
   clearish: "var(--arnfa-success)", ok: "var(--arnfa-accent-sun)",
@@ -59,7 +71,8 @@ export function SkyWatch({ keys }: { keys: string[] }) {
                 <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: VDOT[a.verdict] }} aria-hidden />
                 <span className="font-thai text-sm text-ink truncate group-hover:text-rain transition-colors">{en ? a.en : a.th}</span>
               </span>
-              <span className="font-thai shrink-0 text-xs text-ink-muted">
+              <span className="font-thai shrink-0 text-xs text-ink-muted flex items-center gap-2">
+                <CrowdChip crowd={a.crowd} en={en} />
                 {en ? "best" : "ฟ้าดีสุด"} <b className="font-medium text-ink">{dayName(a.dayOffset, en, a.date)}</b> — {en ? SKY_VERDICT_EN[a.verdict] : SKY_VERDICT_TH[a.verdict]}
               </span>
             </Link>

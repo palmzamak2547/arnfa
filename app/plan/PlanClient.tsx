@@ -24,7 +24,7 @@ import { decodePlanState, encodePlanState, DEFAULT_PLAN_STATE } from "@/lib/plan
 import { availableDays, startIndexForDay } from "@/lib/plan/days";
 import { scoreDays, pickBestWorst } from "@/lib/core/dayScores";
 import { loadTaste } from "@/lib/plan/taste";
-import { recordFeedback } from "@/lib/plan/feedback";
+import { castFeedback } from "@/lib/plan/feedback";
 import { applyCrowdRows, type CrowdRow } from "@/lib/poi/crowdApply";
 import { CROWD_ENABLED } from "@/lib/poi/crowdEnabled";
 import { getSupabase } from "@/lib/supabase/client";
@@ -641,6 +641,21 @@ function PlanInner() {
                   </button>
                 )}
 
+                {/* แผน B — the rain what-if is ACTIVE: tell the user they're looking at a
+                    hypothetical sky, with an honest way back to the real forecast. */}
+                {rainSlot !== null && (
+                  <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rain/30 bg-rain/5 px-4 py-3">
+                    <span className="font-thai text-xs text-ink-muted">
+                      <b className="font-medium text-rain">{en ? "Plan B" : "แผน B"}</b>
+                      {" — "}{en ? "you're seeing what the plan does if it rains here (real plan above is unaffected)." : "คุณกำลังดูว่าแผนจะเปลี่ยนยังไงถ้าฝนตกที่นี่ (แผนจริงข้างบนไม่เปลี่ยน)"}
+                    </span>
+                    <button type="button" onClick={() => setRainSlot(null)}
+                      className="font-thai ml-auto min-h-[44px] rounded-full border border-hairline px-3 py-1.5 text-xs text-ink-muted transition-colors hover:bg-surface hover:text-ink">
+                      {en ? "back to plan A" : "กลับแผน A"}
+                    </button>
+                  </div>
+                )}
+
                 {swap && rainSlot !== null && (
                   <div className="mb-5">
                     <SwapCard active
@@ -648,11 +663,11 @@ function PlanInner() {
                       to={{ name: swap.added.poi.name, skyState: swap.added.skyState, arrivalLabel: swap.added.arrivalLabel, walkMin: Math.max(1, Math.round(walkMinutes(swap.dropped.poi.lat, swap.dropped.poi.lng, swap.added.poi.lat, swap.added.poi.lng))), why: lang === "zh" ? "适合避雨的舒适室内" : en ? "a comfy indoor spot for the rain" : "ในร่มแบบดีตอนฝน หลบสบาย" }}
                       onAccept={() => {
                         // flywheel: user took the rain-swap suggestion → that POI fits rain
-                        recordFeedback(swap.added.poi.id, "accept_swap", { inRain: true, context: { from: swap.dropped.poi.id, district: districtKey } });
+                        void castFeedback(swap.added.poi.id, "accept_swap", { inRain: true, context: { from: swap.dropped.poi.id, district: districtKey } });
                         setRainSlot(null);
                       }}
                       onDismiss={() => {
-                        recordFeedback(swap.added.poi.id, "dismiss", { context: { from: swap.dropped.poi.id, district: districtKey } });
+                        void castFeedback(swap.added.poi.id, "dismiss", { context: { from: swap.dropped.poi.id, district: districtKey } });
                         setRainSlot(null);
                       }} />
                   </div>
@@ -681,13 +696,10 @@ function PlanInner() {
                         });
 
                         const mlMode = mlModes[i];
-                        let recommendedMode = mlMode ?? choice.recommendedMode;
-                        
-                        // Sanity Check: If distance is very short (< 400m), always walk regardless of ML noise
-                        console.log(`[SanityCheck] stop=${stop.poi.name}, meters=${meters}, ML said=${mlMode}`);
-                        if (meters <= 400) {
-                          recommendedMode = "walk";
-                        }
+                        // The MNL model owns the very-short-distance sanity rule
+                        // (selectTravelMode) — duplicating it here would override every
+                        // profile it knows about, so we trust the model's verdict.
+                        const recommendedMode = mlMode ?? choice.recommendedMode;
 
                         const modeEmoji = mlModesLoading ? "🔄" : recommendedMode === "walk" ? "🚶" : recommendedMode === "transit" ? "🚇" : recommendedMode === "bike" ? "🚲" : "🚖";
                         const modeLabel = mlModesLoading ? "..." : recommendedMode === "walk" ? (en ? "Walk" : "เดินเท้า") : recommendedMode === "transit" ? (en ? "Transit" : "รถไฟฟ้า/สาธารณะ") : recommendedMode === "bike" ? (en ? "Bike" : "จักรยาน") : (en ? "Taxi/Car" : "แท็กซี่/รถยนต์");

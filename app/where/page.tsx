@@ -18,6 +18,8 @@ import { TatAreaImage } from "@/components/TatAreaImage";
 type Area = {
   key: string; th: string; en: string; zone: string; tier: string;
   lat: number; lng: number; tempC: number; rainProb: number; score: number; verdict: SkyVerdict;
+  /** Crowd-feedback signal (the flywheel read-back) — shown as proof, never ranked by it. */
+  crowd?: { n: number; okRate: number; rainN: number; rainOkRate: number | null };
 };
 
 const VDOT: Record<SkyVerdict, string> = {
@@ -188,6 +190,15 @@ export default function WherePage() {
                             <span className="font-thai-serif text-2xl font-light text-white truncate drop-shadow-md">{en ? a.en : a.th}</span>
                           </div>
                           <p className="font-thai text-sm text-white/90 drop-shadow-sm mb-1">{zoneLabel(a.zone, en)}</p>
+                          {a.crowd && a.crowd.n >= 3 && (
+                            <p className="font-thai mb-1 inline-flex items-center gap-1 rounded-full bg-paper/20 px-2 py-0.5 text-[0.68rem] text-white backdrop-blur-md" title={en ? "refined by real visitors" : "ปรับจากฟีดแบ็กจริงของคนที่ไปมา"}>
+                              <span aria-hidden>✦</span>
+                              {en ? `${a.crowd.n} visitor verdicts` : `เรียนรู้ ${a.crowd.n} ครั้ง`}
+                              {a.crowd.rainOkRate !== null && a.crowd.rainN >= 2 ? (
+                                <span className="text-white/80"> · {en ? `${a.crowd.rainN}× rain-checked` : `ยืนยันฝน ${a.crowd.rainN}`}</span>
+                              ) : null}
+                            </p>
+                          )}
                           <div className="flex items-center gap-3 font-thai text-xs text-white/80 drop-shadow-sm tabular-nums">
                             <span>{en ? "Temp" : "อุณหภูมิ"} {a.tempC}°</span>
                             <span>{en ? "Rain" : "ฝน"} {a.rainProb}%</span>
