@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { recordFeedback } from "@/lib/plan/feedback";
+import { castFeedback, hasVoted, votedKind } from "@/lib/plan/feedback";
 import type { SkyState } from "@/lib/core/skyState";
 
 /**
@@ -19,24 +19,30 @@ export function StopFeedback({
   district: string;
   en: boolean;
 }) {
-  const [voted, setVoted] = useState<null | "ok" | "bad">(null);
+  const [voted, setVoted] = useState<null | "ok" | "bad">(() => {
+    const prior = hasVoted(poiId) ? votedKind(poiId) : null;
+    return prior === "bad" ? "bad" : prior ? "ok" : null;
+  });
   const sent = useRef(false); // guard a fast double-tap from firing the write twice
   const inRain = skyState === "rain" || skyState === "storm" || rainProb > 0.4;
 
-  function vote(kind: "weather_ok" | "weather_bad") {
+  async function vote(kind: "weather_ok" | "weather_bad") {
     if (sent.current) return;
     sent.current = true;
-    setVoted(kind === "weather_ok" ? "ok" : "bad");
-    void recordFeedback(poiId, kind, {
+    const landed = await castFeedback(poiId, kind, {
       inRain,
       context: { skyState, rainProb: Math.round(rainProb * 100), district },
     });
+    if (!landed) return; // already voted on this device — the prior verdict stays shown
+    setVoted(kind === "weather_ok" ? "ok" : "bad");
   }
 
   if (voted) {
     return (
       <p className="font-thai mt-2 text-xs text-success">
-        {en ? "Thanks — Arnfah just got a little sharper." : "ขอบคุณ — Arnfah ฉลาดขึ้นอีกนิดแล้ว"}
+        {voted === "bad"
+          ? en ? "Noted — thanks." : "รับทราบ — ขอบคุณครับ"
+          : en ? "Thanks — Arnfah just got a little sharper." : "ขอบคุณ — Arnfah ฉลาดขึ้นอีกนิดแล้ว"}
       </p>
     );
   }

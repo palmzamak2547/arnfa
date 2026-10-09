@@ -27,8 +27,10 @@ export type SeedPoi = {
   website?: string | null;
   tags: Record<string, string | undefined>;
   /** Crowd-feedback signal overlaid at request time (the flywheel read-back):
-   *  n real weather-verdicts for this POI, okRate = share that said "โอเคตอนนี้". */
-  crowd?: { n: number; okRate: number };
+   *  n real weather-verdicts for this POI, okRate = share that said "โอเคตอนนี้",
+   *  rainN/rainOkRate = the subset given while it was actually raining (null when
+   *  too few rain verdicts exist to trust). */
+  crowd?: { n: number; okRate: number; rainN: number; rainOkRate: number | null };
 };
 
 export type SeedDistrict = {

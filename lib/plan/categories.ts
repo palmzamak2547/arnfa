@@ -16,6 +16,13 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   { key: "relax",   th: "ผ่อนคลาย-บันเทิง", en: "Relax & fun", cats: ["spa", "entertainment", "themepark"] },
 ];
 
+/**
+ * VIBES — the closed vocabulary the /ai intent extractor may use for "vibes".
+ * Same keys as CATEGORY_GROUPS, so an LLM-picked vibe is ALWAYS a real filter
+ * (the engine rejects anything else — a hallucinated vibe can't crash or widen a plan).
+ */
+export const VIBES: readonly string[] = CATEGORY_GROUPS.map((g) => g.key);
+
 const CAT_TO_GROUP = new Map<string, string>();
 for (const g of CATEGORY_GROUPS) for (const c of g.cats) CAT_TO_GROUP.set(c, g.key);
 
