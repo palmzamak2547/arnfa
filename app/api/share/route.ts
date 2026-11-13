@@ -1,34 +1,44 @@
-import { NextResponse } from "next/server";
+import { errorResponse, jsonResponse } from "@/lib/util/response";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export async function POST(req: Request) {
   try {
-    const { stateQs } = await req.json();
-    if (!stateQs || typeof stateQs !== "string") {
-      return NextResponse.json({ error: "Invalid stateQs" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return errorResponse("Invalid JSON payload", 400, "BAD_REQUEST");
+    }
+
+    const rawBody = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+    const stateQs = rawBody?.stateQs;
+    if (
+      !stateQs ||
+      typeof stateQs !== "string" ||
+      stateQs.length > 500 ||
+      !/^[a-zA-Z0-9_=&.%+-]+$/.test(stateQs)
+    ) {
+      return errorResponse("Invalid stateQs parameter", 400, "VALIDATION_ERROR");
     }
 
     const sb = getServerSupabase();
     if (!sb) {
-      return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
+      return errorResponse("Database connection unavailable", 503, "CONFIG_ERROR");
     }
 
-    // Generate a simple 6-character random ID (alphanumeric)
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let id = '';
-    for (let i = 0; i < 6; i++) {
-      id += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
+    // Use unguessable UUID v4 instead of 6-character random ID
+    const id = crypto.randomUUID();
 
     const { error } = await sb.from("shared_link").insert({ id, state_qs: stateQs });
     
     if (error) {
-      console.error("Error creating shared link", error);
-      return NextResponse.json({ error: "Database error" }, { status: 500 });
+      console.error("[arnfa.share] database insert error:", error);
+      return errorResponse("Database error", 502, "DB_FAILURE");
     }
 
-    return NextResponse.json({ id });
-  } catch (error) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return jsonResponse({ id });
+  } catch (err) {
+    console.error("[arnfa.share] internal error:", err);
+    return errorResponse("Internal server error", 500, "INTERNAL_ERROR");
   }
 }

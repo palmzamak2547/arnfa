@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { rateLimit, clientIp, tooMany } from "@/lib/ratelimit";
 
 /**
  * Security headers via middleware (not next.config headers()).
@@ -28,7 +29,7 @@ function csp(): string {
     "form-action 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    // Turbopack/HMR needs eval in dev; three/wasm wants wasm-unsafe-eval.
+    // Next.js hydration & MapLibre workers need inline/wasm-eval without forcing dynamic SSR on ISR pages.
     `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : "'wasm-unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
@@ -43,8 +44,24 @@ function csp(): string {
   ].join("; ");
 }
 
-export function middleware(_req: NextRequest) {
+export function middleware(req: NextRequest) {
+  const pathname = req.nextUrl.pathname;
+
+  // 1) Global Edge Rate Limit for all /api/* routes except special ones
+  if (pathname.startsWith("/api/")) {
+    if (
+      pathname !== "/api/ask" &&
+      pathname !== "/api/lead" &&
+      pathname !== "/api/route"
+    ) {
+      const ip = clientIp(req);
+      const rl = rateLimit(`global-api:${ip}`, 60, 60_000);
+      if (!rl.ok) return tooMany(rl.retryAfter);
+    }
+  }
+
   const res = NextResponse.next();
+
   res.headers.set("Content-Security-Policy", csp());
   res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   res.headers.set("X-Content-Type-Options", "nosniff");
@@ -54,6 +71,7 @@ export function middleware(_req: NextRequest) {
   res.headers.set("X-DNS-Prefetch-Control", "on");
   return res;
 }
+
 
 export const config = {
   // Apply to all routes except Next internals + static assets (faster, and the

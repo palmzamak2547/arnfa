@@ -15,12 +15,13 @@ export function MerchantCTA() {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState("");
   const [contact, setContact] = useState("");
+  const [emailConfirm, setEmailConfirm] = useState(""); // Honeypot state
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
   async function send() {
     if (!place.trim() || !contact.trim()) return;
     setState("sending");
-    const ok = await submitMerchantLead(place.trim(), contact.trim());
+    const ok = await submitMerchantLead(place.trim(), contact.trim(), emailConfirm.trim());
     setState(ok ? "done" : "error");
   }
 
@@ -46,6 +47,15 @@ export function MerchantCTA() {
         {en ? "Tell us your shop — we'll set up weather-triggered deals (e.g. a rainy-afternoon promo). No fake deals ever; only real ones show." : "บอกชื่อร้าน เดี๋ยวเราช่วยตั้งดีลตามอากาศให้ (เช่น โปรบ่ายฝนตก) — เราไม่ขึ้นดีลปลอม โชว์เฉพาะของจริง"}
       </p>
       <div className="flex flex-col gap-2">
+        {/* Honeypot field (hidden from screen readers and visual layout, bot bait) */}
+        <input
+          type="text"
+          value={emailConfirm}
+          onChange={(e) => setEmailConfirm(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          style={{ display: "none" }}
+        />
         <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={en ? "Shop name" : "ชื่อร้าน"}
           className="font-thai h-11 rounded-xl border border-hairline bg-paper px-3 text-sm text-ink outline-none focus:border-rain/50" />
         <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder={en ? "Line / phone / email" : "Line / เบอร์ / อีเมล"}

@@ -50,10 +50,24 @@ self.addEventListener('push', (event) => {
     event.waitUntil(self.registration.showNotification(data.title || "Arnfah", options));
   }
 });
+function isValidUrl(urlString) {
+  try {
+    // relative paths but not protocol-relative //dangerous.com
+    if (urlString.startsWith('/') && !urlString.startsWith('//')) {
+      return true;
+    }
+    // absolute same-origin URLs
+    const url = new URL(urlString, self.location.href);
+    return url.origin === self.location.origin;
+  } catch (e) {
+    return false;
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  if (event.notification.data) {
-    event.waitUntil(self.clients.openWindow(event.notification.data));
+  const targetUrl = event.notification.data;
+  if (targetUrl && isValidUrl(targetUrl)) {
+    event.waitUntil(self.clients.openWindow(targetUrl));
   }
 });

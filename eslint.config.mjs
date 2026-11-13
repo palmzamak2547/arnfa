@@ -12,6 +12,14 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Non-Next Python / research / generated directories:
+    "transdim/**",
+    "road_modeling/**",
+    "geogami/**",
+    "travel_mode_choice/**",
+    "scratch/**",
+    "scripts/**",
+    "public/sw.js",
   ]),
 ]);
 

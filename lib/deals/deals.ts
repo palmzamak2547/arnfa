@@ -54,12 +54,12 @@ export function dealMatchesWeather(trigger: Deal["weatherTrigger"], sky: SkyStat
 /** Submit a shop's interest in listing weather deals (write-only intake).
  *  Goes through /api/lead (validate + per-IP rate-limit + DEFINER fn) — direct anon
  *  INSERT on merchant_lead is revoked, so this is the only write path. */
-export async function submitMerchantLead(placeName: string, contact: string, note?: string): Promise<boolean> {
+export async function submitMerchantLead(placeName: string, contact: string, emailConfirm?: string, note?: string): Promise<boolean> {
   try {
     const res = await fetch("/api/lead", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ place: placeName, contact, note: note ?? null }),
+      body: JSON.stringify({ place: placeName, contact, emailConfirm: emailConfirm || null, note: note ?? null }),
     });
     if (!res.ok) return false;
     const d = (await res.json()) as { ok?: boolean };

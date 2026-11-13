@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { notFound } from "next/navigation";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
   const id = resolvedParams.id;
-  
-  if (!id) {
-    return NextResponse.redirect(new URL("/plan", req.url));
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (!id || !uuidRe.test(id)) {
+    notFound();
   }
 
   const sb = getServerSupabase();
   if (!sb) {
-    return NextResponse.redirect(new URL("/plan", req.url));
+    notFound();
   }
 
   try {
@@ -22,12 +24,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       .single();
 
     if (error || !data) {
-      // If link not found, just go back to default plan
-      return NextResponse.redirect(new URL("/plan", req.url));
+      notFound();
     }
 
     return NextResponse.redirect(new URL(`/plan?${data.state_qs}&sid=${id}`, req.url));
-  } catch (err) {
-    return NextResponse.redirect(new URL("/plan", req.url));
+  } catch {
+    notFound();
   }
 }

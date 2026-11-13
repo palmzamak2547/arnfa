@@ -105,7 +105,7 @@ export default function StatusPage() {
                     <span className="font-thai text-sm text-ink truncate">{en ? s.en : s.th}</span>
                   </span>
                   <span className="font-thai shrink-0 text-xs tabular-nums text-ink-faint">
-                    {st === "checking" ? "…" : st === "down" ? (en ? "down" : "ขัดข้อง") : `${c.ms} ms`}
+                    {st === "checking" ? "…" : st === "down" ? (en ? "down" : "ขัดข้อง") : st === "slow" ? (en ? "slow" : "ช้ากว่าปกติ") : (en ? "normal" : "ปกติ")}
                   </span>
                 </li>
               );

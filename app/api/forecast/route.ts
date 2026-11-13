@@ -10,9 +10,9 @@ export async function GET(req: NextRequest) {
   const lat = parseFloat(searchParams.get("lat") ?? "13.7563");
   const lng = parseFloat(searchParams.get("lng") ?? "100.5018");
   const hRaw = parseInt(searchParams.get("hours") ?? "24", 10);
-  const hours = Number.isFinite(hRaw) ? Math.min(180, Math.max(1, hRaw)) : 24; // bad ?hours= → default, never NaN (which would zero the forecast)
+  const hours = Number.isFinite(hRaw) ? Math.min(180, Math.max(1, hRaw)) : 24;
 
-  if (!isFinite(lat) || !isFinite(lng)) {
+  if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return NextResponse.json({ error: "bad lat/lng" }, { status: 400 });
   }
 

@@ -1,9 +1,5 @@
-/**
- * Tiny per-IP sliding-window rate limiter (in-memory). Best-effort: Vercel can run several
- * serverless instances so a determined distributed flood isn't fully stopped, but this stops
- * the single-source curl flood that could drain the NVIDIA / Longdo / NASA free quotas and take
- * the live demo offline during judging — which is the real threat. No external store needed.
- */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
 type Bucket = { count: number; reset: number };
 const store = new Map<string, Bucket>();
 
@@ -32,3 +28,92 @@ export function tooMany(retryAfter: number): Response {
     headers: { "Content-Type": "application/json", "Retry-After": String(retryAfter), "Cache-Control": "no-store" },
   });
 }
+
+// ---------------------------------------------------------
+// UPGRADE: Token Verification & Daily/Global Budget Caps
+// ---------------------------------------------------------
+
+const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SB_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+let _sbServer: SupabaseClient<Record<string, never>, "arnfa"> | null = null;
+
+function getSupabaseClient() {
+  if (!_sbServer && SB_URL && SB_ANON) {
+    _sbServer = createClient(SB_URL, SB_ANON, {
+      db: { schema: "arnfa" },
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+  }
+  return _sbServer;
+}
+
+/** Verify user authentication from request's Authorization header */
+export async function getSupabaseUser(req: Request): Promise<{ id: string; email?: string } | null> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return null;
+  const token = authHeader.replace("Bearer ", "").trim();
+  if (!token) return null;
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  try {
+    const { data: { user }, error } = await sb.auth.getUser(token);
+    if (error || !user) return null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+// Daily limits tracking
+type DailyTracker = { count: number; dateString: string };
+const dailyStore = new Map<string, DailyTracker>();
+
+// Global daily budget tracker (AI requests)
+let globalAiDailyCount = 0;
+let globalAiResetDate = "";
+
+function getBkkDateString(): string {
+  // Return YYYY-MM-DD in BKK timezone (UTC+7)
+  const d = new Date(Date.now() + 7 * 3600 * 1000);
+  return d.toISOString().split("T")[0];
+}
+
+/** Check if global AI request count stays under limit */
+export function checkGlobalAiBudget(maxRequests = 500): boolean {
+  const today = getBkkDateString();
+  if (globalAiResetDate !== today) {
+    globalAiResetDate = today;
+    globalAiDailyCount = 0;
+  }
+  return globalAiDailyCount < maxRequests;
+}
+
+/** Increment global AI request count */
+export function incrementGlobalAiBudget() {
+  const today = getBkkDateString();
+  if (globalAiResetDate !== today) {
+    globalAiResetDate = today;
+    globalAiDailyCount = 0;
+  }
+  globalAiDailyCount++;
+}
+
+/** Check and increment daily request limit for a given key */
+export function checkDailyLimit(key: string, limit: number): boolean {
+  const today = getBkkDateString();
+  // cleanup old dates
+  if (dailyStore.size > 5000) {
+    for (const [k, d] of dailyStore) {
+      if (d.dateString !== today) dailyStore.delete(k);
+    }
+  }
+  const b = dailyStore.get(key);
+  if (!b || b.dateString !== today) {
+    dailyStore.set(key, { count: 1, dateString: today });
+    return true;
+  }
+  if (b.count >= limit) return false;
+  b.count++;
+  return true;
+}
+
