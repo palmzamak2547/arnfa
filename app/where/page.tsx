@@ -17,6 +17,7 @@ import { TatAreaImage } from "@/components/TatAreaImage";
 
 type Area = {
   key: string; th: string; en: string; zone: string; tier: string;
+  // /api/where sends lat/lng (lib/where/today.ts), passed to <TatAreaImage>.
   lat: number; lng: number; tempC: number; rainProb: number; score: number; verdict: SkyVerdict;
   /** Crowd-feedback signal (the flywheel read-back) — shown as proof, never ranked by it. */
   crowd?: { n: number; okRate: number; rainN: number; rainOkRate: number | null };

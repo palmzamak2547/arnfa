@@ -123,7 +123,11 @@ export async function GET(req: NextRequest) {
       if (!picked.includes(item)) picked.push(item);
     }
 
-    return NextResponse.json({ recommendations: picked });
+    // deterministic per (district, sky, vibes) → safe to edge-cache instead of recomputing per render
+    return NextResponse.json(
+      { recommendations: picked },
+      { headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" } },
+    );
   } catch (err) {
     console.error("Failed to generate recommendations:", err);
     return NextResponse.json({ error: "Failed to generate recommendations" }, { status: 500 });

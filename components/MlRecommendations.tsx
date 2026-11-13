@@ -22,19 +22,24 @@ export function MlRecommendations({ districtKey, sky, vibes, en }: MlRecommendat
   const [recommendations, setRecommendations] = useState<RecommendedPoi[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // `vibes` is a fresh array on every parent render, so depending on it re-fired this fetch on
+  // every render (a request storm, and a late response could overwrite a newer district's).
+  // Depend on the serialised value and drop stale responses instead.
+  const vibesParam = vibes.join(",");
   useEffect(() => {
     if (!districtKey) return;
+    let cancelled = false;
     setLoading(true);
-    
-    const vibesParam = vibes.join(",");
     fetch(`/api/recommend?district=${districtKey}&sky=${sky}&vibes=${vibesParam}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then((d: { recommendations: RecommendedPoi[] }) => {
+        if (cancelled) return;
         setRecommendations(d.recommendations ?? []);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [districtKey, sky, vibes]);
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [districtKey, sky, vibesParam]);
 
   if (loading) {
     return (
@@ -61,6 +66,7 @@ export function MlRecommendations({ districtKey, sky, vibes, en }: MlRecommendat
           <h3 className="font-display text-[0.7rem] uppercase tracking-[0.2em] text-ink-faint">
             {en ? "Recommended for you (ML)" : "แนะนำเฉพาะคุณด้วย ML"}
           </h3>
+          {/* Name the ranking that ACTUALLY ran — computed from live weatherFit, crowd & opening hours. */}
           <span className="ml-auto font-thai text-[0.55rem] text-ink-faint">
             {en ? "Weather-Fit + Crowd + Opening Hours" : "คะแนนเข้ากับอากาศ + Crowd + เวลาเปิด-ปิด"}
           </span>

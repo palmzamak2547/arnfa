@@ -23,26 +23,41 @@ export function StopFeedback({
     const prior = hasVoted(poiId) ? votedKind(poiId) : null;
     return prior === "bad" ? "bad" : prior ? "ok" : null;
   });
+  const [saveState, setSaveState] = useState<"idle" | "prior" | "saving" | "saved" | "failed">(() =>
+    hasVoted(poiId) ? "prior" : "idle",
+  );
   const sent = useRef(false); // guard a fast double-tap from firing the write twice
   const inRain = skyState === "rain" || skyState === "storm" || rainProb > 0.4;
 
   async function vote(kind: "weather_ok" | "weather_bad") {
-    if (sent.current) return;
+    if (sent.current || hasVoted(poiId)) return;
     sent.current = true;
+    setVoted(kind === "weather_ok" ? "ok" : "bad");
+    setSaveState("saving");
     const landed = await castFeedback(poiId, kind, {
       inRain,
       context: { skyState, rainProb: Math.round(rainProb * 100), district },
     });
-    if (!landed) return; // already voted on this device — the prior verdict stays shown
-    setVoted(kind === "weather_ok" ? "ok" : "bad");
+    setSaveState(landed ? "saved" : "failed");
   }
 
   if (voted) {
+    // Only claim Arnfah LEARNED once the write is confirmed. While in flight we say saving,
+    // and if it never reached the server we say so honestly — never a fabricated "got smarter".
+    if (saveState === "failed") {
+      return (
+        <p className="font-thai mt-2 text-xs text-ink-faint">
+          {en ? "Thanks — couldn't reach the server, so this one wasn't recorded." : "ขอบคุณ — แต่ส่งเข้าระบบไม่ได้ ยังไม่ได้บันทึกไว้"}
+        </p>
+      );
+    }
     return (
       <p className="font-thai mt-2 text-xs text-success">
-        {voted === "bad"
-          ? en ? "Noted — thanks." : "รับทราบ — ขอบคุณครับ"
-          : en ? "Thanks — Arnfah just got a little sharper." : "ขอบคุณ — Arnfah ฉลาดขึ้นอีกนิดแล้ว"}
+        {saveState === "saving"
+          ? (en ? "Thanks — saving…" : "ขอบคุณ — กำลังบันทึก…")
+          : voted === "bad" || saveState === "prior"
+            ? (en ? "Noted — thanks." : "รับทราบ — ขอบคุณครับ")
+            : (en ? "Thanks — Arnfah just got a little sharper." : "ขอบคุณ — Arnfah ฉลาดขึ้นอีกนิดแล้ว")}
       </p>
     );
   }
