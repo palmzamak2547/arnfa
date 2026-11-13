@@ -62,7 +62,7 @@ export function MlRecommendations({ districtKey, sky, vibes, en }: MlRecommendat
             {en ? "Recommended for you (ML)" : "แนะนำเฉพาะคุณด้วย ML"}
           </h3>
           <span className="ml-auto font-thai text-[0.55rem] text-ink-faint">
-            {en ? "NVIDIA Embeddings + Cosine Similarity" : "โมเดลความคล้ายคลึงเวกเตอร์ NVIDIA"}
+            {en ? "Weather-Fit + Crowd + Opening Hours" : "คะแนนเข้ากับอากาศ + Crowd + เวลาเปิด-ปิด"}
           </span>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">

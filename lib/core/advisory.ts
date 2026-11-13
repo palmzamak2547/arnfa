@@ -13,6 +13,7 @@
  */
 
 import type { HourlyForecast } from "@/lib/weather/types";
+import { parseHourFromISO } from "@/lib/bkkNow";
 
 export type AirInput = { pm25: number | null; level: string } | null;
 
@@ -31,7 +32,7 @@ const UNHEALTHY_AIR = new Set(["unhealthy", "very-unhealthy"]);
 /** Reduce the plan window to the daytime stats that drive advice. */
 function summarize(window: HourlyForecast[]) {
   // Look at daylight hours within the window (06:00–19:00) when present.
-  const day = window.filter((f) => { const h = new Date(f.hourISO).getHours(); return h >= 6 && h < 19; });
+  const day = window.filter((f) => { const h = parseHourFromISO(f.hourISO); return h >= 6 && h < 19; });
   const hours = day.length ? day : window;
   if (!hours.length) return null;
   const max = (sel: (f: HourlyForecast) => number) => hours.reduce((a, f) => Math.max(a, sel(f)), -Infinity);

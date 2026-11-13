@@ -59,6 +59,24 @@ describe("weatherFit() — core algorithm", () => {
   it("reason mentions ในร่ม when indoorBoost kicks in", () => {
     expect(weatherFit(COZY_CAFE, HEAVY_RAIN).reason).toMatch(/ในร่ม/);
   });
+
+  it("covered semi-outdoor venue loses less fit in heavy rain than uncovered", () => {
+    const uncovered: PoiProfile = { outdoorness: 0.85, indoorness: 0.15, shade: 0.3, covered: 0, rainEnjoyment: 0.1, heatTolerance: 0.5, confidence: 0.8 };
+    const sheltered: PoiProfile = { ...uncovered, covered: 0.9 };
+    expect(weatherFit(sheltered, HEAVY_RAIN).fit).toBeGreaterThan(weatherFit(uncovered, HEAVY_RAIN).fit);
+  });
+
+  it("high rain probability with low reported intensity still penalizes open park", () => {
+    const highProbDrizzle: SlotForecast = { hourISO: "2026-06-01T15:00:00+07:00", rainProb: 0.8, rainIntensity: 0.05, heatIndex: 0.3 };
+    expect(weatherFit(OPEN_PARK, highProbDrizzle).fit).toBeLessThan(weatherFit(OPEN_PARK, CLEAR_SKY).fit - 0.3);
+  });
+
+  it("blazing noon applies cooling boost to AC indoor venues", () => {
+    const noon = weatherFit(COZY_CAFE, BLAZING_NOON);
+    const clear = weatherFit(COZY_CAFE, CLEAR_SKY);
+    expect(noon.fit).toBeGreaterThan(clear.fit);
+    expect(noon.reason).toMatch(/แอร์เย็น/);
+  });
 });
 
 describe("finalScore() — composition layer", () => {

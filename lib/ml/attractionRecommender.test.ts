@@ -78,4 +78,41 @@ describe("Attraction Recommender Utility & XAI Tests", () => {
     // Severe weather fit score (< 0.4) triggers a non-linear multiplier gate (x0.2), making its score drop steeply
     expect(poorWeather.totalScore).toBeLessThan(ideal.totalScore * 0.4);
   });
+
+  it("uses real crowd okRate or confidence when OSM rating is missing (no synthetic 4.5)", () => {
+    const highCrowdPoi: SeedPoi = {
+      ...mockPoi,
+      id: "unrated-crowd",
+      tags: {},
+      profile: { ...mockPoi.profile, confidence: 0.4 },
+      crowd: { n: 6, okRate: 0.95, rainN: 0, rainOkRate: null },
+    };
+    const lowConfPoi: SeedPoi = {
+      ...mockPoi,
+      id: "unrated-lowconf",
+      tags: {},
+      profile: { ...mockPoi.profile, confidence: 0.4 },
+      crowd: { n: 1, okRate: 1.0, rainN: 0, rainOkRate: null }, // below n >= 3 threshold
+    };
+
+    const withCrowd = scorePoiForRecommender({
+      poi: highCrowdPoi,
+      taste,
+      distanceMeters: 500,
+      travelMinutes: 6,
+      weatherFitScore: 0.85,
+      isMlModelEnabled: false,
+    });
+    const withoutCrowd = scorePoiForRecommender({
+      poi: lowConfPoi,
+      taste,
+      distanceMeters: 500,
+      travelMinutes: 6,
+      weatherFitScore: 0.85,
+      isMlModelEnabled: false,
+    });
+
+    expect(withCrowd.rawScore).toBeGreaterThan(withoutCrowd.rawScore);
+    expect(Math.round(withCrowd.rawScore * 100)).toBe(withCrowd.totalScore);
+  });
 });

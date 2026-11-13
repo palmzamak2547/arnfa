@@ -6,6 +6,7 @@
 
 export type Candidate = {
   id: string;
+  category?: string;
   baseScore: number;
   scoreAtSlot?: Record<number, number>;
   travelMin: Record<string, number>;
@@ -35,6 +36,19 @@ export type PlannerOutput = {
 
 const MAX_WAIT_MIN = 30; // Max minutes to wait for a place to open
 
+/**
+ * Dynamic in-route diversity penalty: keeps backup candidates of popular categories
+ * (e.g. #2 café when #1 is closed) at full value until one is actually placed in the route.
+ */
+function diversityFactor(stops: Stop[], cand: Candidate, candById: Map<string, Candidate>): number {
+  if (!cand.category) return 1;
+  let sameCat = 0;
+  for (const s of stops) {
+    if (candById.get(s.id)?.category === cand.category) sameCat++;
+  }
+  return 1 / (1 + sameCat * 0.85);
+}
+
 type BeamState = {
   visitedIds: Set<string>;
   stops: Stop[];
@@ -45,7 +59,7 @@ type BeamState = {
 
 /**
  * Recomputes a complete plan from a sequence of candidate IDs,
- * factoring in travel times, wait times, and time limits.
+ * factoring in travel times, wait times, diversity, and time limits.
  */
 function recomputePlan(
   ids: string[],
@@ -81,8 +95,9 @@ function recomputePlan(
       }
     }
 
-    const slotScore = cand.scoreAtSlot?.[slotIndex] ?? cand.baseScore;
-    if (slotScore <= 0) return null;
+    const baseSlotScore = cand.scoreAtSlot?.[slotIndex] ?? cand.baseScore;
+    if (baseSlotScore <= 0) return null;
+    const slotScore = baseSlotScore * diversityFactor(stops, cand, candById);
 
     const leaveMin = arrivalMin + cand.stayMin;
     if (leaveMin > input.budgetMin) return null; // Exceeds budget limit
@@ -101,6 +116,7 @@ function recomputePlan(
  * Maintains top K partial routes instead of just 1, allowing it to look ahead.
  */
 export function planBeamSearch(input: PlannerInput, beamWidth: number = 3): PlannerOutput {
+  const candById = new Map(input.candidates.map((c) => [c.id, c]));
   let beam: BeamState[] = [{
     visitedIds: new Set(),
     stops: [],
@@ -142,8 +158,9 @@ export function planBeamSearch(input: PlannerInput, beamWidth: number = 3): Plan
         const endMin = arrivalMin + cand.stayMin;
         if (endMin > input.budgetMin) continue;
 
-        const slotScore = cand.scoreAtSlot?.[slotIndex] ?? cand.baseScore;
-        if (slotScore <= 0) continue;
+        const baseSlotScore = cand.scoreAtSlot?.[slotIndex] ?? cand.baseScore;
+        if (baseSlotScore <= 0) continue;
+        const slotScore = baseSlotScore * diversityFactor(state.stops, cand, candById);
 
         expanded = true;
 

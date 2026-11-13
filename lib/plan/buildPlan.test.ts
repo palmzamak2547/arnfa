@@ -114,3 +114,58 @@ describe("buildPlan traffic incidents (hazard penalty)", () => {
     expect(parkStop!.trafficAlert!.recommendation.en).toBe("Avoid this route");
   });
 });
+
+describe("buildPlan ML mode, multi-modal hops, open tiebreaker, and ISO hour parsing", () => {
+  it("routes ML mode scoring directly into stop selection before trip planning", () => {
+    const mlDistrict: SeedDistrict = {
+      ...district,
+      pois: [
+        poi("close-cafe", "cafe", { outdoorness: 0.1, indoorness: 0.9, covered: 0.9, confidence: 0.8 }, 13.7405, 100.5700),
+        poi("far-museum", "museum", { outdoorness: 0.1, indoorness: 0.9, covered: 0.9, confidence: 0.8 }, 13.7760, 100.5700),
+      ],
+    };
+    const taste = { cafe: 0.68, museum: 0.85 };
+    const classic = buildPlan(mlDistrict, forecast, { ...opts, budgetMin: 120, taste, isMlModelEnabled: false });
+    const ml = buildPlan(mlDistrict, forecast, { ...opts, budgetMin: 120, taste, isMlModelEnabled: true });
+    expect(classic.stops[0].poi.id).toBe("far-museum");
+    expect(ml.stops[0].poi.id).toBe("close-cafe");
+    expect(ml.stops[0].recommendationDetails?.usedMlModel).toBe(true);
+  });
+
+  it("chains multi-modal hops >2km apart within budget", () => {
+    const wideDistrict: SeedDistrict = {
+      ...district,
+      pois: [
+        poi("a", "cafe", { indoorness: 0.9, outdoorness: 0.1 }, 13.7400, 100.5700),
+        poi("b", "museum", { indoorness: 0.9, outdoorness: 0.1 }, 13.7640, 100.5700), // ~2.67 km away
+      ],
+    };
+    const plan = buildPlan(wideDistrict, forecast, {
+      startHourIndex: 0,
+      budgetMin: 200,
+      start: { lat: 13.7400, lng: 100.5700 },
+    });
+    expect(plan.stops.map((s) => s.poi.id)).toEqual(["a", "b"]);
+  });
+
+  it("prefers confirmed-open places over unknown opening hours on tie", () => {
+    const knownOpen = { ...poi("known-open", "cafe", { indoorness: 0.9, outdoorness: 0.1, confidence: 0.8 }), openingHoursRaw: "08:00-18:00" };
+    const unknownHours = { ...poi("unknown-hours", "cafe", { indoorness: 0.9, outdoorness: 0.1, confidence: 0.8 }), openingHoursRaw: null };
+    const plan = buildPlan({ ...district, pois: [unknownHours, knownOpen] }, forecast, {
+      ...opts,
+      budgetMin: 80,
+    });
+    expect(plan.stops).toHaveLength(1);
+    expect(plan.stops[0].poi.id).toBe("known-open");
+    expect(plan.stops[0].openStatus).toBe("open");
+  });
+
+  it("preserves forecast wall-clock hour label without UTC timezone shifting", () => {
+    const offsetForecast = forecast.map((f, i) => ({
+      ...f,
+      hourISO: `2026-06-01T${String(9 + i).padStart(2, "0")}:00:00+07:00`,
+    }));
+    const plan = buildPlan(district, offsetForecast, opts);
+    expect(plan.stops[0].arrivalLabel).toBe("09:00");
+  });
+});

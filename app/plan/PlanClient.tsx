@@ -7,18 +7,21 @@ import { useLang } from "@/lib/i18n/useLang";
 import { Masthead } from "@/components/Masthead";
 import { SiteFooter } from "@/components/SiteFooter";
 import { clsx } from "clsx";
-import { bkkNow } from "@/lib/bkkNow";
+import { bkkNow, parseHourFromISO } from "@/lib/bkkNow";
 import {
   buildPlan,
+  NEUTRAL_TASTE,
   type SeedDistrict,
   type BuiltPlan,
   type TasteVector,
   type TrafficIncidentData,
 } from "@/lib/plan/buildPlan";
 import { selectTravelMode, type TravelerProfile } from "@/lib/ml/travelModeChoice";
-import { DISTRICT_KEYS, districtMeta, loadDistrict } from "@/lib/poi/districts";
+import { DISTRICT_KEYS, districtMeta, loadDistrict, resolveDistrictKey } from "@/lib/poi/districts";
 import type { HourlyForecast } from "@/lib/weather/types";
 import { skyStateFrom, type SkyState } from "@/lib/core/skyState";
+import { weatherFit } from "@/lib/core/weatherFit";
+import { isOpenAtISO } from "@/lib/core/openingHours";
 import { injectRainAt } from "@/lib/plan/rainInject";
 import { decodePlanState, encodePlanState, DEFAULT_PLAN_STATE } from "@/lib/plan/shareState";
 import { availableDays, startIndexForDay } from "@/lib/plan/days";
@@ -48,7 +51,7 @@ import { SkyAround } from "@/components/SkyAround";
 import { LiveCompanion } from "@/components/LiveCompanion";
 import { SkyChip } from "@/components/SkyChip";
 import { SwapCard } from "@/components/SwapCard";
-import { walkMinutes } from "@/lib/transport/route";
+import { haversineKm, walkMinutes } from "@/lib/transport/route";
 import { PlanSkeleton } from "@/components/PlanSkeleton";
 import { AirChip } from "@/components/AirChip";
 import { PoiPhoto } from "@/components/PoiPhoto";
@@ -91,14 +94,16 @@ function PlanInner() {
   const [sharedLinkId, setSharedLinkId] = useState<string | null>(null);
 
   useEffect(() => {
-    const q = window.location.search.slice(1);
-    const s = decodePlanState(q, DISTRICT_KEYS);
+    const rawQ = window.location.search.slice(1);
+    const p = new URLSearchParams(rawQ);
+    const rawDistrict = p.get("y");
+    if (rawDistrict) p.set("y", resolveDistrictKey(rawDistrict));
+    const s = decodePlanState(p.toString(), DISTRICT_KEYS);
     setDistrictKey(s.district);
     setBudgetMin(s.budgetMin);
     setDayOffset(s.day);
     setUrlApplied(true);
-    
-    const p = new URLSearchParams(q);
+
     const sid = p.get("sid");
     if (sid) setSharedLinkId(sid);
   }, []);
@@ -306,13 +311,13 @@ function PlanInner() {
   const nowSky: SkyState = useMemo(() => {
     const f = forecast?.[startHourIndex];
     if (!f) return "clear";
-    const h = new Date(f.hourISO).getHours();
+    const h = parseHourFromISO(f.hourISO);
     return skyStateFrom({ rainProb: f.rainProb, rainIntensity: f.rainIntensity, cloudCover: f.cloudCover, isNight: h < 6 || h >= 19 });
   }, [forecast, startHourIndex]);
 
-  // Upgrade the displayed hops to EXACT OpenRouteService walking times when an ORS key is
-  // configured (dormant otherwise — the road-realistic estimate stays). Keyed by the index
-  // of the stop the hop leads INTO.
+  // Upgrade the displayed hops to EXACT OpenRouteService routing times when an ORS key is
+  // configured (dormant otherwise — the weather-aware estimate stays). Works for anonymous visitors
+  // as well as signed-in users via IP/user rate limits on /api/route.
   const [routedHops, setRoutedHops] = useState<Record<number, { minutes: number; meters: number }>>({});
   useEffect(() => {
     setRoutedHops({});
@@ -320,15 +325,35 @@ function PlanInner() {
     if (stops.length < 2) return;
     let cancelled = false;
     const legs = stops.slice(1).map((s, i) => [[stops[i].poi.lng, stops[i].poi.lat], [s.poi.lng, s.poi.lat]]);
-    fetch("/api/route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs }) })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => {
-        if (cancelled || !d?.available) return;
-        const map: Record<number, { minutes: number; meters: number }> = {};
-        (d.legs ?? []).forEach((leg: { minutes: number; meters: number } | null, i: number) => { if (leg) map[i + 1] = leg; });
-        setRoutedHops(map);
-      })
-      .catch(() => {});
+
+    const fetchRoutes = async () => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const sb = getSupabase();
+      if (sb) {
+        try {
+          const { data } = await sb.auth.getSession();
+          const token = data.session?.access_token;
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+        } catch {
+          // Continue anonymously if auth lookup fails
+        }
+      }
+      if (cancelled) return;
+      const res = await fetch("/api/route", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ legs }),
+      });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (cancelled || !d?.available) return;
+      const map: Record<number, { minutes: number; meters: number }> = {};
+      (d.legs ?? []).forEach((leg: { minutes: number; meters: number } | null, i: number) => { if (leg) map[i + 1] = leg; });
+      setRoutedHops(map);
+    };
+
+    fetchRoutes().catch(() => {});
+
     return () => { cancelled = true; };
   }, [activePlan]);
   // Async ML Travel Mode Choice Integration
@@ -399,26 +424,79 @@ function PlanInner() {
     const added = rainedPlan.stops.find((s) => !baseIds.has(s.poi.id));
     if (dropped && added) return { dropped, added };
 
-    // Fallback so the signature moment ALWAYS fires when rain is triggered:
-    // take the most-exposed stop in the plan and name the best nearby indoor
-    // alternative not already on the itinerary (covered + rain-friendly).
+    // Fallback when rainedPlan kept the same stops: find the most-exposed stop and score
+    // open indoor replacements by weatherFit on the rained slot, taste, and proximity.
     if (basePlan.stops.length === 0) return null;
     let exposed = basePlan.stops[0];
     for (const s of basePlan.stops) if (s.poi.profile.outdoorness > exposed.poi.profile.outdoorness) exposed = s;
+    if (exposed.poi.profile.outdoorness < 0.3) return null;
+
+    const rainedForecast = forecast && rainSlot !== null ? injectRainAt(forecast, rainSlot, 2) : forecast;
+    const rainHourForecast =
+      rainedForecast?.find((f) => f.hourISO === exposed.arrivalHourISO) ??
+      forecast?.find((f) => f.hourISO === exposed.arrivalHourISO) ??
+      (rainSlot !== null ? rainedForecast?.[rainSlot] : undefined);
+    const slotForecast = rainHourForecast
+      ? {
+          hourISO: rainHourForecast.hourISO,
+          rainProb: rainHourForecast.rainProb,
+          rainIntensity: rainHourForecast.rainIntensity,
+          heatIndex: rainHourForecast.heatIndex,
+        }
+      : {
+          hourISO: exposed.arrivalHourISO,
+          rainProb: 0.9,
+          rainIntensity: 0.85,
+          heatIndex: exposed.tempC,
+        };
+
     const onPlan = new Set(basePlan.stops.map((s) => s.poi.id));
-    let indoor: typeof exposed["poi"] | null = null;
-    let bestScore = -1;
+    const activeTaste = taste ?? NEUTRAL_TASTE;
+    let best: {
+      poi: (typeof exposed)["poi"];
+      wf: ReturnType<typeof weatherFit>;
+      openStatus: ReturnType<typeof isOpenAtISO>;
+      score: number;
+    } | null = null;
+
     for (const p of planDistrict?.pois ?? []) {
       if (onPlan.has(p.id)) continue;
-      const score = p.profile.indoorness * 0.6 + p.profile.rainEnjoyment * 0.4 + p.profile.covered * 0.2;
-      if (score > bestScore) { bestScore = score; indoor = p; }
+      const openStatus = isOpenAtISO(p.openingHoursRaw, exposed.arrivalHourISO);
+      if (openStatus === "closed") continue;
+      const wf = weatherFit(p.profile, slotForecast);
+      const tasteScore = activeTaste[p.category] ?? 0.5;
+      const distKm = haversineKm(exposed.poi.lat, exposed.poi.lng, p.lat, p.lng);
+      const prox = 1 / (1 + distKm * 0.45);
+      const openBoost = openStatus === "open" ? 1.12 : 1;
+      const score = wf.fit * tasteScore * prox * openBoost * p.profile.confidence;
+      if (!best || score > best.score) {
+        best = { poi: p, wf, openStatus, score };
+      }
     }
-    if (!indoor || exposed.poi.profile.outdoorness < 0.3) return null;
+
+    if (!best) return null;
+    const h = parseHourFromISO(slotForecast.hourISO);
+    const skyState = skyStateFrom({
+      rainProb: slotForecast.rainProb,
+      rainIntensity: slotForecast.rainIntensity,
+      cloudCover: rainHourForecast?.cloudCover ?? 0.9,
+      isNight: h < 6 || h >= 19,
+    });
     return {
       dropped: exposed,
-      added: { ...exposed, poi: indoor, skyState: "clear" as const, reason: "ในร่มแบบดีตอนฝน หลบสบาย" },
+      added: {
+        ...exposed,
+        poi: best.poi,
+        skyState,
+        tempC: Math.round(rainHourForecast?.tempC ?? exposed.tempC),
+        rainProb: Math.round(slotForecast.rainProb * 100),
+        fit: best.wf.fit,
+        reason: best.wf.reason,
+        score: best.score,
+        openStatus: best.openStatus,
+      },
     };
-  }, [basePlan, rainedPlan, planDistrict]);
+  }, [basePlan, rainedPlan, planDistrict, forecast, rainSlot, taste]);
 
   const rainTargetSlot = useMemo(() => {
     if (!basePlan || basePlan.stops.length === 0) return null;

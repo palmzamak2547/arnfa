@@ -8,6 +8,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { LogoMark } from "@/components/Logo";
 import { StopFeedback } from "@/components/StopFeedback";
 import { RouteTimeline, TransitRoute } from "@/components/RouteTimeline";
+import { getSupabase } from "@/lib/supabase/client";
+import type { SkyState } from "@/lib/core/skyState";
 /**
  * /ai — "ถามอ่านฟ้า": the agentic surface. Free-text wish → LLM reads the intent →
  * the REAL engine builds the weather-fit plan → the AI narrates it. Now MULTI-TURN: a
@@ -50,6 +52,12 @@ const SKY_LABEL_EN: Record<string, string> = {
   storm: "Heavy Rain",
   night: "Night",
 };
+
+function toSkyState(sky: string): SkyState {
+  return sky === "partly" || sky === "cloudy" || sky === "rain" || sky === "storm" || sky === "night"
+    ? sky
+    : "clear";
+}
 
 type Stop = { id: string; name: string; category: string; sky: string; arrival: string; tempC: number; rainProb: number; reason: string; routeFromPrev?: TransitRoute };
 type Intent = { area?: string; day?: number; budget?: number; vibes?: string[] };
@@ -94,12 +102,27 @@ export default function AiPage() {
     const fail = en ? "Arnfah AI is resting right now — you can still plan directly." : "ตอนนี้ AI ยังไม่พร้อม ลองวางแผนเองที่หน้าวางแผนได้นะ";
 
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const sb = getSupabase();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data.session?.access_token) {
+          headers["Authorization"] = `Bearer ${data.session.access_token}`;
+        }
+      }
       const r = await fetch("/api/ask", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ message, prior }),
       });
       const d = await r.json();
+      if (r.status === 429) {
+        const rateMsg = en
+          ? "Too many AI requests right now — please wait a moment and try again."
+          : "ถาม AI ถี่เกินไปชั่วคราว กรุณารอสักครู่แล้วลองใหม่ หรือลองใช้หน้าวางแผนตรงได้เลยนะ";
+        setTurns((t) => t.map((turn, i) => (i === idx ? { ...turn, resp: null, error: rateMsg } : turn)));
+        return;
+      }
       setTurns((t) => t.map((turn, i) => (i === idx ? { ...turn, resp: d?.available ? d : null, error: d?.available ? "" : fail } : turn)));
     } catch {
       setTurns((t) => t.map((turn, i) => (i === idx ? { ...turn, error: en ? "Something went wrong — try again." : "มีบางอย่างผิดพลาด ลองใหม่อีกที" } : turn)));
@@ -270,7 +293,7 @@ export default function AiPage() {
                                   <div className="border-t border-hairline/40 pt-2.5 mt-2.5">
                                     <StopFeedback
                                       poiId={s.id}
-                                      skyState={s.sky as any}
+                                      skyState={toSkyState(s.sky)}
                                       rainProb={s.rainProb / 100}
                                       district={turn.resp?.plan.areaKey ?? ""}
                                       en={en}

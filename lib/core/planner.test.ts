@@ -38,6 +38,40 @@ describe("planBeamSearch", () => {
     const input: PlannerInput = { candidates: [open, closed], budgetMin: 240, startTravelMin: { open: 5, closed: 5 }, slotSizeMin: 60 };
     expect(planBeamSearch(input).stops.find((s) => s.id === "closed")).toBeUndefined();
   });
+
+  it("applies category diversity dynamically when placed, without penalizing backups of closed venues", () => {
+    const cafeClosed: Candidate = {
+      id: "cafe1", category: "cafe", baseScore: 0.9, stayMin: 60,
+      travelMin: { cafe2: 5, park: 5 }, isOpenAt: () => 0,
+    };
+    const cafeBackup: Candidate = {
+      id: "cafe2", category: "cafe", baseScore: 0.88, stayMin: 60,
+      travelMin: { cafe1: 5, park: 5 }, isOpenAt: alwaysOpen,
+    };
+    const park: Candidate = {
+      id: "park", category: "park", baseScore: 0.72, stayMin: 60,
+      travelMin: { cafe1: 5, cafe2: 5 }, isOpenAt: alwaysOpen,
+    };
+
+    // With cafe1 closed and budget for 1 stop, cafe2 keeps full score and beats park.
+    const oneStop = planBeamSearch({
+      candidates: [cafeClosed, cafeBackup, park],
+      budgetMin: 80,
+      startTravelMin: { cafe1: 5, cafe2: 5, park: 5 },
+      slotSizeMin: 60,
+    });
+    expect(oneStop.stops.map((s) => s.id)).toEqual(["cafe2"]);
+
+    // With both cafes open and budget for 2 stops, placing cafe1 dampens cafe2 below park.
+    const cafeOpen: Candidate = { ...cafeClosed, isOpenAt: alwaysOpen };
+    const twoStops = planBeamSearch({
+      candidates: [cafeOpen, cafeBackup, park],
+      budgetMin: 160,
+      startTravelMin: { cafe1: 5, cafe2: 5, park: 5 },
+      slotSizeMin: 60,
+    });
+    expect(twoStops.stops.map((s) => s.id)).toEqual(["cafe1", "park"]);
+  });
 });
 
 describe("planTrip (greedy + 2-opt)", () => {

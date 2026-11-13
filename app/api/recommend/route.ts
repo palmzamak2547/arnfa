@@ -1,116 +1,129 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadDistrict } from "@/lib/poi/districts";
-import { getNvidiaEmbedding, cosineSimilarity } from "@/lib/ai/embeddings";
+import { districtMeta, loadDistrict } from "@/lib/poi/districts";
+import { overlayCrowd } from "@/lib/poi/crowd";
+import { filterByGroups } from "@/lib/plan/categories";
+import { weatherFit, type SlotForecast } from "@/lib/core/weatherFit";
+import { isOpenAtISO } from "@/lib/core/openingHours";
+import { getForecast } from "@/lib/weather/chain";
+import { bkkNow } from "@/lib/bkkNow";
 import { TfIdfRecommender } from "@/lib/ai/recommender";
-import fs from "fs";
-import path from "path";
 
 export const runtime = "nodejs";
 
-let _poiEmbeddingsCache: Record<string, number[]> | null = null;
+function bkkIsoNow(): string {
+  const b = bkkNow();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${b.getFullYear()}-${p(b.getMonth() + 1)}-${p(b.getDate())}T${p(b.getHours())}:00`;
+}
+
+function slotForSkyParam(sky: string, hourISO: string, live?: SlotForecast): SlotForecast {
+  if (sky === "rain") return { hourISO, rainProb: 0.8, rainIntensity: 0.55, heatIndex: live?.heatIndex ?? 0.35 };
+  if (sky === "storm") return { hourISO, rainProb: 0.92, rainIntensity: 0.9, heatIndex: live?.heatIndex ?? 0.3 };
+  if (sky === "cloudy" || sky === "partly") {
+    return {
+      hourISO,
+      rainProb: live?.rainProb ?? 0.25,
+      rainIntensity: live?.rainIntensity ?? 0.15,
+      heatIndex: live?.heatIndex ?? 0.45,
+    };
+  }
+  if (live) return live;
+  return { hourISO, rainProb: 0.1, rainIntensity: 0.05, heatIndex: 0.45 };
+}
 
 /**
  * GET /api/recommend
- * Returns top 3 recommended POIs for a district based on weather (sky) and vibes.
+ * Returns top 3 recommended POIs for a district ranked by real weatherFit,
+ * opening hours, crowd feedback, and lightweight TF-IDF vibe relevance.
  */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const districtKey = sp.get("district") || "";
   const sky = sp.get("sky") || "clear";
   const vibesStr = sp.get("vibes") || "";
-  const vibes = vibesStr ? vibesStr.split(",") : [];
+  const vibes = vibesStr ? vibesStr.split(",").map((v) => v.trim()).filter(Boolean) : [];
 
   if (!districtKey) {
     return NextResponse.json({ error: "District key is required" }, { status: 400 });
   }
 
+  const meta = districtMeta(districtKey);
+  if (!meta) {
+    return NextResponse.json({ error: "Unknown district" }, { status: 400 });
+  }
+
   try {
-    const district = await loadDistrict(districtKey);
+    const [districtRaw, forecast] = await Promise.all([
+      loadDistrict(meta.key),
+      getForecast(meta.lat, meta.lng, 24).catch(() => null),
+    ]);
+    const district = await overlayCrowd(districtRaw);
     if (!district || !district.pois || district.pois.length === 0) {
       return NextResponse.json({ recommendations: [] });
     }
 
-    // Construct semantic search query based on current weather + vibes
-    let weatherKeywordEn = "outdoor attraction, sights, walking around";
-    let weatherKeywordTh = "สถานที่ท่องเที่ยวกลางแจ้ง ชมวิว เดินเล่น";
+    const liveFirst = forecast?.hours?.[0];
+    const nowIso = liveFirst?.hourISO ?? bkkIsoNow();
+    const slot = slotForSkyParam(
+      sky,
+      nowIso,
+      liveFirst
+        ? { hourISO: liveFirst.hourISO, rainProb: liveFirst.rainProb, rainIntensity: liveFirst.rainIntensity, heatIndex: liveFirst.heatIndex }
+        : undefined,
+    );
 
-    if (sky === "rain" || sky === "storm") {
-      weatherKeywordEn = "comfy indoor spot, cafe, shopping mall, museum, gallery, shelter from rain";
-      weatherKeywordTh = "ที่เที่ยวในร่ม หลบฝน คาเฟ่ ห้างสรรพสินค้า พิพิธภัณฑ์ หอศิลป์";
-    } else if (sky === "cloudy" || sky === "partly") {
-      weatherKeywordEn = "outdoor and indoor mixed, street food, temples, cafe, park";
-      weatherKeywordTh = "ที่เที่ยวผสมผสาน เดินชิลล์ คาเฟ่ วัด สวนสาธารณะ สตรีทฟู้ด";
-    }
+    const eligibleByVibe = vibes.length ? filterByGroups(district.pois, new Set(vibes)) : district.pois;
+    const pool = eligibleByVibe.length > 0 ? eligibleByVibe : district.pois;
 
-    const query = `${weatherKeywordTh} ${weatherKeywordEn} ${vibes.join(" ")}`;
-
-    let scores: Array<{ id: string; score: number }> = [];
-
-    // 1) Try NVIDIA Embeddings + Cosine Similarity
-    try {
-      if (!_poiEmbeddingsCache) {
-        const embeddingsPath = path.join(process.cwd(), "data", "poi_embeddings.json");
-        if (fs.existsSync(embeddingsPath)) {
-          _poiEmbeddingsCache = JSON.parse(fs.readFileSync(embeddingsPath, "utf-8"));
-        }
-      }
-
-      if (_poiEmbeddingsCache) {
-        const queryVecArray = await getNvidiaEmbedding(query);
-        if (queryVecArray && queryVecArray.length > 0) {
-          const queryVec = queryVecArray[0];
-          scores = district.pois.map(p => {
-            const vec = _poiEmbeddingsCache![p.id];
-            return { id: p.id, score: vec ? cosineSimilarity(queryVec, vec) : 0 };
-          });
-        }
-      }
-    } catch (e) {
-      console.error("NVIDIA Recommendation fallback to TF-IDF due to error:", e);
-    }
-
-    // 2) Fallback to TF-IDF Recommender if NVIDIA failed/missing
-    if (scores.length === 0) {
+    // Lightweight TF-IDF boost on POI names/categories for user vibes (zero large JSON bundle load)
+    const tfidfMap = new Map<string, number>();
+    if (vibes.length > 0) {
       const recommender = new TfIdfRecommender();
-      for (const p of district.pois) {
-        const text = `${p.name} ${p.category} ${p.nameTh || ""}`;
-        recommender.addDocument(p.id, text);
+      for (const p of pool) {
+        recommender.addDocument(p.id, `${p.name} ${p.category} ${p.nameTh || ""}`);
       }
       recommender.build();
-      scores = recommender.recommend(query, district.pois.length);
+      for (const r of recommender.recommend(vibes.join(" "), pool.length)) {
+        tfidfMap.set(r.id, r.score);
+      }
     }
 
-    // Sort by score descending
-    scores.sort((a, b) => b.score - a.score);
+    const ranked = pool
+      .map((poi) => {
+        const openStatus = isOpenAtISO(poi.openingHoursRaw, slot.hourISO);
+        if (openStatus === "closed") return null;
 
-    // Map back to POI objects and add reasoning
-    const recommendedPois = scores
-      .slice(0, 3)
-      .map(s => {
-        const poi = district.pois.find(p => p.id === s.id);
-        if (!poi) return null;
-
-        // Generate reasoning based on weather and categories
-        let reason = "แนะนำสำหรับการท่องเที่ยวทั่วไป";
-        if (sky === "rain" || sky === "storm") {
-          reason = `ในร่มหลบฝนสบาย เหมาะสำหรับช่วงฟ้าครึ้มฝนตก`;
-        } else if (poi.category === "cafe") {
-          reason = "คาเฟ่บรรยากาศดี เหมาะสำหรับนั่งพักผ่อนชิลล์ๆ";
-        } else if (poi.category === "park" || poi.category === "nature") {
-          reason = "สวนธรรมชาติร่มรื่น เหมาะกับวันอากาศดี";
-        } else {
-          reason = "สถานที่ยอดนิยมพร้อมให้คุณเดินชิลล์วันนี้";
-        }
+        const fitR = weatherFit(poi.profile, slot);
+        const openBonus = openStatus === "open" ? 1.1 : 1.0;
+        const vibeBonus = 1 + (tfidfMap.get(poi.id) ?? 0) * 0.25;
+        const score = Math.min(1, fitR.fit * (0.65 + 0.35 * poi.profile.confidence) * openBonus * vibeBonus);
 
         return {
           ...poi,
-          score: s.score,
-          recommendReason: reason,
+          score,
+          openStatus,
+          recommendReason: fitR.reason,
         };
       })
-      .filter(Boolean);
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => b.score - a.score);
 
-    return NextResponse.json({ recommendations: recommendedPois });
+    // Ensure top 3 have variety across categories when possible
+    const picked: typeof ranked = [];
+    const usedCats = new Set<string>();
+    for (const item of ranked) {
+      if (picked.length >= 3) break;
+      if (!usedCats.has(item.category)) {
+        picked.push(item);
+        usedCats.add(item.category);
+      }
+    }
+    for (const item of ranked) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(item)) picked.push(item);
+    }
+
+    return NextResponse.json({ recommendations: picked });
   } catch (err) {
     console.error("Failed to generate recommendations:", err);
     return NextResponse.json({ error: "Failed to generate recommendations" }, { status: 500 });

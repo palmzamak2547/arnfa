@@ -8,40 +8,34 @@
  */
 import { DISTRICTS as GEN_DISTRICTS, DISTRICT_KEYS as GEN_KEYS, DISTRICT_LOADERS, ZONE_ORDER as GEN_ZONE_ORDER, type DistrictMeta } from "@/lib/poi/registry.generated";
 import type { SeedDistrict } from "@/lib/plan/buildPlan";
-import { getMockProvinceDistrict } from "@/lib/ml/attractionDb";
 
-export const DISTRICTS: DistrictMeta[] = [
-  ...GEN_DISTRICTS,
-  { key: "chiang-mai", th: "เชียงใหม่ (เมือง)", en: "Chiang Mai", lat: 18.7883, lng: 98.9853, zone: "Other Provinces", tier: "province", count: 15 },
-  { key: "phuket", th: "ภูเก็ต (ป่าตอง/เมือง)", en: "Phuket", lat: 7.8804, lng: 98.3922, zone: "Other Provinces", tier: "province", count: 15 },
-  { key: "chonburi", th: "ชลบุรี (พัทยา/บางแสน)", en: "Chonburi (Pattaya)", lat: 12.9236, lng: 100.8824, zone: "Other Provinces", tier: "province", count: 15 },
-
-];
-export const DISTRICT_KEYS = [...GEN_KEYS, "chiang-mai", "phuket", "chonburi"];
-export const ZONE_ORDER = [...GEN_ZONE_ORDER, "Other Provinces"];
+export const DISTRICTS: DistrictMeta[] = GEN_DISTRICTS;
+export const DISTRICT_KEYS = GEN_KEYS;
+export const ZONE_ORDER = GEN_ZONE_ORDER;
 
 export type { DistrictMeta };
 
 const cache = new Map<string, SeedDistrict>();
 const META_BY_KEY = new Map(DISTRICTS.map((d) => [d.key, d] as const));
+const KEY_ALIASES: Record<string, string> = { chonburi: "chon-buri" };
 
-export function districtMeta(key: string): DistrictMeta | undefined {
-  return META_BY_KEY.get(key);
+export function resolveDistrictKey(key: string): string {
+  return KEY_ALIASES[key] ?? key;
 }
 
-/** Load a district's full POI list (cached). Supports mock provinces. */
+export function districtMeta(key: string): DistrictMeta | undefined {
+  return META_BY_KEY.get(resolveDistrictKey(key));
+}
+
+/** Load a district's full OSM POI list (cached). */
 export async function loadDistrict(key: string): Promise<SeedDistrict> {
-  const hit = cache.get(key);
+  const resolved = resolveDistrictKey(key);
+  const hit = cache.get(resolved);
   if (hit) return hit;
-  if (key === "chiang-mai" || key === "phuket" || key === "chonburi") {
-    const d = getMockProvinceDistrict(key);
-    cache.set(key, d);
-    return d;
-  }
-  const loader = DISTRICT_LOADERS[key];
+  const loader = DISTRICT_LOADERS[resolved];
   if (!loader) throw new Error(`unknown district: ${key}`);
   const d = await loader();
-  cache.set(key, d);
+  cache.set(resolved, d);
   return d;
 }
 

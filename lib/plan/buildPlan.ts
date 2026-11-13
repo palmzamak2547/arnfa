@@ -8,8 +8,10 @@ import { planTrip, type Candidate, type PlannerOutput } from "@/lib/core/planner
 import { isOpenAtISO, type OpenStatus } from "@/lib/core/openingHours";
 import type { HourlyForecast } from "@/lib/weather/types";
 import { skyStateFrom, type SkyState } from "@/lib/core/skyState";
-import { walkMinutes, haversineKm } from "@/lib/transport/route";
+import { haversineKm } from "@/lib/transport/route";
+import { planTravelMinutes } from "@/lib/plan/transit";
 import { scorePoiForRecommender } from "@/lib/ml/attractionRecommender";
+import { parseHourFromISO } from "@/lib/bkkNow";
 
 export type SeedPoi = {
   id: string;
@@ -47,12 +49,12 @@ export type TasteVector = Partial<Record<string, number>>;
 export const NEUTRAL_TASTE: TasteVector = {
   cafe: 0.7, restaurant: 0.6, bar: 0.5, park: 0.7, garden: 0.6,
   market: 0.6, mall: 0.4, museum: 0.6, gallery: 0.6, library: 0.5,
-  viewpoint: 0.7, playground: 0.3, other: 0.4,
+  viewpoint: 0.7, playground: 0.3, temple: 0.65, nature: 0.7,
+  spa: 0.5, entertainment: 0.55, themepark: 0.55, other: 0.4,
 };
 
-// Road-realistic walking minutes (haversine × detour factor) — shared with the UI so
-// the plan's feasibility and the displayed hop times agree. See lib/transport/route.
-const walkMin = walkMinutes;
+// Weather-aware multi-modal travel time (walk when close & fair sky; ride when far/rainy/hot) —
+// shared with transit.ts so plan feasibility and UI travel estimates agree.
 
 const toSlot = (f: HourlyForecast): SlotForecast => ({
   hourISO: f.hourISO, rainProb: f.rainProb, rainIntensity: f.rainIntensity, heatIndex: f.heatIndex,
@@ -117,21 +119,36 @@ export type EnrichedStop = {
 
 export type BuiltPlan = { stops: EnrichedStop[]; totalScore: number; totalMin: number; providerUsed?: string };
 
-const isNightHour = (hourISO: string) => { const h = new Date(hourISO).getHours(); return h < 6 || h >= 19; };
-const hourLabel = (hourISO: string) => { const d = new Date(hourISO); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const isNightHour = (hourISO: string) => { const h = parseHourFromISO(hourISO); return h < 6 || h >= 19; };
+const hourLabel = (hourISO: string) => {
+  const m = /T(\d{2}:\d{2})/.exec(hourISO);
+  if (m) return m[1];
+  const d = new Date(hourISO);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 export function buildPlan(district: SeedDistrict, forecast: HourlyForecast[], opts: PlanOptions): BuiltPlan {
   const taste = opts.taste ?? NEUTRAL_TASTE;
   const fc = opts.forecastOverride ?? forecast;
   const slotSizeMin = 60;
-
-  const poiCategory = new Map(district.pois.map((p) => [p.id, p.category]));
+  if (!fc.length || !district.pois.length) return { stops: [], totalScore: 0, totalMin: 0 };
 
   // Safety lever: dangerous PM2.5 / heat scales DOWN outdoor places (0 = no effect
   // for a fully-indoor POI). This is how "block nature routes → indoor" happens —
   // gradually, by score, not a hard cut.
   const envPenalty = Math.min(1, Math.max(0, opts.outdoorPenalty ?? 0));
   const boostedSet = new Set(opts.boostedPoiIds ?? []);
+  const maxRelSlots = Math.min(
+    Math.max(1, fc.length - opts.startHourIndex),
+    Math.ceil(opts.budgetMin / slotSizeMin) + 3,
+  );
+  const startFc = fc[Math.min(Math.max(opts.startHourIndex, 0), fc.length - 1)];
+  const travelWeather = {
+    rainProb: startFc.rainProb,
+    rainIntensity: startFc.rainIntensity,
+    heatIndex: startFc.heatIndex,
+    outdoorPenalty: envPenalty,
+  };
 
   const candidates: Candidate[] = district.pois.map((poi) => {
     const envFactor = 1 - envPenalty * poi.profile.outdoorness;
@@ -148,30 +165,55 @@ export function buildPlan(district: SeedDistrict, forecast: HourlyForecast[], op
       const riskFactor = worstIncident.ml.riskScore / 100;
       trafficPenalty = 1.0 - (riskFactor * 0.85); // reduce score by up to 85%
     }
-    
+
+    const distToStartM = haversineKm(opts.start.lat, opts.start.lng, poi.lat, poi.lng) * 1000;
+    const startHopMin = planTravelMinutes(opts.start.lat, opts.start.lng, poi.lat, poi.lng, travelWeather);
+
     const scoreAtSlot: Record<number, number> = {};
-    for (let i = 0; i < fc.length; i++) {
-      const fit = weatherFit(poi.profile, toSlot(fc[i])).fit;
-      scoreAtSlot[i] = finalScore({
-        interest: taste[poi.category] ?? 0.4,
-        fit, isOpenAt: 1, reachable: 1, proximityBoost: 1, confidence: poi.profile.confidence,
-      }) * envFactor * boostFactor * trafficPenalty;
+    const openByRel: OpenStatus[] = [];
+    for (let rel = 0; rel < maxRelSlots; rel++) {
+      const abs = Math.min(Math.max(opts.startHourIndex + rel, 0), fc.length - 1);
+      const slotFc = fc[abs];
+      const fit = weatherFit(poi.profile, toSlot(slotFc)).fit;
+      const openStatus = isOpenAtISO(poi.openingHoursRaw, slotFc.hourISO);
+      openByRel.push(openStatus);
+      // Prefer places with confirmed opening hours over unknown OSM gaps (never fabricating open status).
+      const openTiebreak = openStatus === "open" ? 1.12 : 1.0;
+
+      const coreScore = opts.isMlModelEnabled
+        ? scorePoiForRecommender({
+            poi,
+            taste,
+            distanceMeters: distToStartM,
+            travelMinutes: startHopMin,
+            weatherFitScore: fit,
+            isMlModelEnabled: true,
+          }).rawScore * (0.5 + 0.5 * poi.profile.confidence)
+        : finalScore({
+            interest: taste[poi.category] ?? 0.4,
+            fit, isOpenAt: 1, reachable: 1, proximityBoost: 1, confidence: poi.profile.confidence,
+          });
+
+      scoreAtSlot[rel] = coreScore * openTiebreak * envFactor * boostFactor * trafficPenalty;
     }
+
     const travelMin: Record<string, number> = {};
     for (const other of district.pois) {
       if (other.id === poi.id) continue;
-      travelMin[other.id] = walkMin(poi.lat, poi.lng, other.lat, other.lng);
+      travelMin[other.id] = planTravelMinutes(poi.lat, poi.lng, other.lat, other.lng, travelWeather);
     }
+
     // Honest open/closed per forecast hour — a KNOWN-closed place is hard-gated
     // out of the plan; unknown stays eligible (flagged in UI, not fabricated).
-    const openByAbs = fc.map((f) => isOpenAtISO(poi.openingHoursRaw, f.hourISO));
     const isOpenAt = ((rel: number) => {
-      const abs = Math.min(Math.max(opts.startHourIndex + rel, 0), openByAbs.length - 1);
-      return openByAbs[abs] === "closed" ? 0 : 1;
+      const idx = Math.min(Math.max(rel, 0), openByRel.length - 1);
+      return openByRel[idx] === "closed" ? 0 : 1;
     }) as Candidate["isOpenAt"];
+
     return {
       id: poi.id,
-      baseScore: scoreAtSlot[opts.startHourIndex] ?? 0,
+      category: poi.category,
+      baseScore: scoreAtSlot[0] ?? 0,
       scoreAtSlot,
       travelMin,
       stayMin: stayForCategory(poi.category),
@@ -179,40 +221,14 @@ export function buildPlan(district: SeedDistrict, forecast: HourlyForecast[], op
     };
   });
 
-  const shifted = candidates.map((c) => {
-    const s: Record<number, number> = {};
-    for (const [k, v] of Object.entries(c.scoreAtSlot ?? {})) {
-      const rel = Number(k) - opts.startHourIndex;
-      if (rel >= 0) s[rel] = v;
-    }
-    return { ...c, scoreAtSlot: s, baseScore: s[0] ?? 0 };
-  });
-
   const startTravelMin: Record<string, number> = {};
-  for (const poi of district.pois) startTravelMin[poi.id] = walkMin(opts.start.lat, opts.start.lng, poi.lat, poi.lng);
-
-  // Diversity dampener — without it a cafe-dense district yields an all-cafe plan
-  // (boring, and the rain-swap never fires). Halve a candidate's score for each
-  // OTHER candidate of the same category that out-scores it, so the planner spreads
-  // across categories (cafe → park → market → gallery …) instead of stacking one.
-  const catRank = new Map<string, number>();
-  const byCat: Record<string, { id: string; base: number }[]> = {};
-  for (const c of shifted) {
-    const cat = poiCategory.get(c.id) ?? "other";
-    (byCat[cat] ??= []).push({ id: c.id, base: c.baseScore });
+  for (const poi of district.pois) {
+    startTravelMin[poi.id] = planTravelMinutes(opts.start.lat, opts.start.lng, poi.lat, poi.lng, travelWeather);
   }
-  for (const cat of Object.keys(byCat)) {
-    byCat[cat].sort((a, b) => b.base - a.base).forEach((x, i) => catRank.set(x.id, i));
-  }
-  const diversified = shifted.map((c) => {
-    const rank = catRank.get(c.id) ?? 0;
-    const damp = 1 / (1 + rank * 0.9); // 1st of its category = 1.0, 2nd ≈ 0.53, 3rd ≈ 0.36…
-    const s: Record<number, number> = {};
-    for (const [k, v] of Object.entries(c.scoreAtSlot ?? {})) s[Number(k)] = v * damp;
-    return { ...c, scoreAtSlot: s, baseScore: (s[0] ?? 0) };
-  });
 
-  const planOut: PlannerOutput = planTrip({ candidates: diversified, budgetMin: opts.budgetMin, startTravelMin, slotSizeMin });
+  // Dynamic in-route diversity now lives inside planner.ts so backup venues of the
+  // same category aren't penalized when the #1 venue is closed or out of reach.
+  const planOut: PlannerOutput = planTrip({ candidates, budgetMin: opts.budgetMin, startTravelMin, slotSizeMin });
 
   const poiById = new Map(district.pois.map((p) => [p.id, p]));
   const stops: EnrichedStop[] = planOut.stops.map((s, i) => {
@@ -234,11 +250,17 @@ export function buildPlan(district: SeedDistrict, forecast: HourlyForecast[], op
     // ML/Hybrid attraction recommendation scoring and explainable AI
     const prevLoc = i === 0 ? opts.start : (poiById.get(planOut.stops[i - 1].id) ?? opts.start);
     const distM = haversineKm(prevLoc.lat, prevLoc.lng, poi.lat, poi.lng) * 1000;
+    const hopMin = planTravelMinutes(prevLoc.lat, prevLoc.lng, poi.lat, poi.lng, {
+      rainProb: f.rainProb,
+      rainIntensity: f.rainIntensity,
+      heatIndex: f.heatIndex,
+      outdoorPenalty: envPenalty,
+    });
     const recDetails = scorePoiForRecommender({
       poi,
       taste,
       distanceMeters: distM,
-      travelMinutes: distM / 80,
+      travelMinutes: hopMin,
       weatherFitScore: fitR.fit,
       isMlModelEnabled: opts.isMlModelEnabled ?? false,
     });
@@ -268,10 +290,15 @@ function stayForCategory(cat: string): number {
     case "restaurant": return 75;
     case "bar": return 90;
     case "park": case "garden": return 75;
+    case "nature": return 90;
     case "market": return 60;
     case "mall": return 90;
     case "museum": case "gallery": return 75;
+    case "temple": return 60;
     case "library": return 60;
+    case "spa": return 90;
+    case "entertainment": return 90;
+    case "themepark": return 120;
     case "viewpoint": return 30;
     default: return 60;
   }

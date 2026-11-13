@@ -3,6 +3,7 @@ import type { TasteVector } from "@/lib/plan/buildPlan";
 
 export interface RecommendationDetails {
   poiId: string;
+  rawScore: number;
   totalScore: number;
   usedMlModel: boolean;
   explanation: {
@@ -17,7 +18,7 @@ export interface RecommendationDetails {
 }
 
 /**
- * Recommends and scores an attraction. If ML is not available/enabled, 
+ * Recommends and scores an attraction. If ML is not available/enabled,
  * it falls back to a hybrid weighted scoring logic.
  */
 export function scorePoiForRecommender(params: {
@@ -30,13 +31,18 @@ export function scorePoiForRecommender(params: {
 }): RecommendationDetails {
   const { poi, taste, distanceMeters, travelMinutes, weatherFitScore, isMlModelEnabled } = params;
 
-  // Extract variables
+  // Extract real signals only — never invent a default 4.5 star rating when OSM has none.
   const tasteVal = taste[poi.category] ?? 0.4;
-  const ratingVal = parseFloat(poi.tags.rating ?? "4.5") / 5.0; // scale to 0.0 - 1.0
+  const parsedRating = poi.tags.rating ? parseFloat(poi.tags.rating) : NaN;
+  const qualitySignal = Number.isFinite(parsedRating)
+    ? Math.max(0, Math.min(1, parsedRating / 5.0))
+    : poi.crowd && poi.crowd.n >= 3
+      ? poi.crowd.okRate
+      : poi.profile.confidence;
 
   // 1. Calculate Component Utilities
   // Taste/Preference Utility (Interest)
-  const interestUtility = 0.7 * tasteVal + 0.3 * ratingVal;
+  const interestUtility = 0.7 * tasteVal + 0.3 * qualitySignal;
 
   // Convenience/Travel Utility
   const distanceScore = Math.max(0, 1.0 - distanceMeters / 5000); // 1.0 if close, 0.0 if >5km
@@ -88,6 +94,7 @@ export function scorePoiForRecommender(params: {
 
   return {
     poiId: poi.id,
+    rawScore: totalScore,
     totalScore: Math.round(totalScore * 100),
     usedMlModel: isMlModelEnabled,
     explanation: {
