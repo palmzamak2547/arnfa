@@ -1,0 +1,134 @@
+
+> arnfa@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.7 [39m[90m/home/runner/work/arnfa/arnfa[39m
+
+ [32m✓[39m lib/sourceBytes.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 99[2mms[22m[39m
+ [31m❯[39m lib/core/verdict.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[32m 11[2mms[22m[39m
+[31m     [31m×[31m is 0 at night[39m[32m 5[2mms[22m[39m
+[31m     [31m×[31m is high on a clear mild daytime hour[39m[32m 1[2mms[22m[39m
+     [32m✓[39m drops with rain[32m 0[2mms[22m[39m
+     [32m✓[39m drops with extreme heat[32m 0[2mms[22m[39m
+[31m     [31m×[31m GO when now is clear and mild[39m[32m 2[2mms[22m[39m
+[31m     [31m×[31m WAIT when now is rainy but a clear window comes later[39m[32m 1[2mms[22m[39m
+     [32m✓[39m STAY when rain dominates the whole range[32m 0[2mms[22m[39m
+     [32m✓[39m STAY when extreme heat dominates[32m 0[2mms[22m[39m
+     [32m✓[39m handles empty input gracefully[32m 0[2mms[22m[39m
+ [32m✓[39m lib/poi/districts.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 163[2mms[22m[39m
+ [32m✓[39m lib/core/sun.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m lib/plan/buildPlan.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+[90mstdout[2m | lib/ml/trafficValidation.test.ts[2m > [22m[2mML Model Statistical Validation (1,000 Scenarios Monte Carlo)[2m > [22m[2mverifies accuracy and consistency across random scenario distributions
+[22m[39mMonte Carlo ML Model Validation Results:
+- Clear weather baseline correct rate: 100.0% (186/186)
+- Railway crossing hazard correct rate: 100.0% (15/15)
+- Composite extreme hazard correct rate: 100.0% (12/12)
+- Avg Dry Risk: 50.2 vs Avg Wet Risk: 70.3
+- Avg Normal Vis Risk: 49.9 vs Avg Low Vis Risk: 73.2
+
+ [32m✓[39m lib/ml/trafficValidation.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m lib/plan/days.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m lib/core/openingHours.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m lib/core/weatherFit.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m lib/core/advisory.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m lib/satellite/fires.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m lib/air/forecast.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m lib/poi/crowdApply.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m lib/ml/travelModeChoice.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/poi/crowdArea.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/core/dayScores.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/plan/shareState.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m lib/where/rank.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m lib/core/planner.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m lib/core/skyScore.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/ai/vlm.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m lib/timeAgo.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/weather/nowcast.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m lib/ml/attractionRecommender.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m lib/plan/transit.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m lib/satellite/gibs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/core/shelter.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m lib/ml/trafficPredictor.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m lib/data/bmaParks.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m lib/marine/marine.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m lib/core/verdict.test.ts[2m > [22moutdoorGoodness[2m > [22mis 0 at night
+[31m[1mAssertionError[22m: expected 0.82 to be +0 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 0.82[39m
+
+[36m [2m❯[22m lib/core/verdict.test.ts:[2m17:38[22m[39m
+    [90m 15|[39m [34mdescribe[39m([32m"outdoorGoodness"[39m[33m,[39m () [33m=>[39m {
+    [90m 16|[39m   [34mit[39m([32m"is 0 at night"[39m[33m,[39m () [33m=>[39m {
+    [90m 17|[39m     [34mexpect[39m([34moutdoorGoodness[39m([34mhour[39m([34m2[39m)))[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+    [90m   |[39m                                      [31m^[39m
+    [90m 18|[39m     [34mexpect[39m([34moutdoorGoodness[39m([34mhour[39m([34m22[39m)))[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+    [90m 19|[39m   })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m lib/core/verdict.test.ts[2m > [22moutdoorGoodness[2m > [22mis high on a clear mild daytime hour
+[31m[1mAssertionError[22m: expected 0 to be greater than 0.8[39m
+[36m [2m❯[22m lib/core/verdict.test.ts:[2m21:75[22m[39m
+    [90m 19|[39m   })[33m;[39m
+    [90m 20|[39m   [34mit[39m([32m"is high on a clear mild daytime hour"[39m[33m,[39m () [33m=>[39m {
+    [90m 21|[39m     expect(outdoorGoodness(hour(10, { rainProb: 0.05, heatIndex: 0.2 }…
+    [90m   |[39m                                                                           [31m^[39m
+    [90m 22|[39m   })[33m;[39m
+    [90m 23|[39m   [34mit[39m([32m"drops with rain"[39m[33m,[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m lib/core/verdict.test.ts[2m > [22mdayVerdict[2m > [22mGO when now is clear and mild
+[31m[1mAssertionError[22m: expected 'stay' to be 'go' // Object.is equality[39m
+
+Expected: [32m"go"[39m
+Received: [31m"stay"[39m
+
+[36m [2m❯[22m lib/core/verdict.test.ts:[2m35:20[22m[39m
+    [90m 33|[39m     const hours = [10, 11, 12, 13, 14].map((h) => hour(h, { rainProb: …
+    [90m 34|[39m     [35mconst[39m v [33m=[39m [34mdayVerdict[39m(hours[33m,[39m [34m0[39m)[33m;[39m
+    [90m 35|[39m     [34mexpect[39m(v[33m.[39mkind)[33m.[39m[34mtoBe[39m([32m"go"[39m)[33m;[39m
+    [90m   |[39m                    [31m^[39m
+    [90m 36|[39m     [34mexpect[39m(v[33m.[39mheadline)[33m.[39m[34mtoMatch[39m([36m/ออกได้เลย/[39m)[33m;[39m
+    [90m 37|[39m   })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m lib/core/verdict.test.ts[2m > [22mdayVerdict[2m > [22mWAIT when now is rainy but a clear window comes later
+[31m[1mAssertionError[22m: expected 'stay' to be 'wait' // Object.is equality[39m
+
+Expected: [32m"wait"[39m
+Received: [31m"stay"[39m
+
+[36m [2m❯[22m lib/core/verdict.test.ts:[2m49:20[22m[39m
+    [90m 47|[39m     ][33m;[39m
+    [90m 48|[39m     [35mconst[39m v [33m=[39m [34mdayVerdict[39m(hours[33m,[39m [34m0[39m)[33m;[39m
+    [90m 49|[39m     [34mexpect[39m(v[33m.[39mkind)[33m.[39m[34mtoBe[39m([32m"wait"[39m)[33m;[39m
+    [90m   |[39m                    [31m^[39m
+    [90m 50|[39m     [34mexpect[39m(v[33m.[39mbestHourISO)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()[33m;[39m
+    [90m 51|[39m     [34mexpect[39m(v[33m.[39mwindowLabel)[33m.[39m[34mtoMatch[39m([36m/\d\d:\d\d–\d\d:\d\d/[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m29 passed[39m[22m[90m (30)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m186 passed[39m[22m[90m (190)[39m
+[2m   Start at [22m 03:12:52
+[2m   Duration [22m 1.62s[2m (transform 959ms, setup 0ms, import 952ms, tests 445ms, environment 2ms)[22m
+
+
+::error file=/home/runner/work/arnfa/arnfa/lib/core/verdict.test.ts,title=lib/core/verdict.test.ts > outdoorGoodness > is 0 at night,line=17,column=38::AssertionError: expected 0.82 to be +0 // Object.is equality%0A%0A- Expected%0A+ Received%0A%0A- 0%0A+ 0.82%0A%0A ❯ lib/core/verdict.test.ts:17:38%0A%0A
+
+::error file=/home/runner/work/arnfa/arnfa/lib/core/verdict.test.ts,title=lib/core/verdict.test.ts > outdoorGoodness > is high on a clear mild daytime hour,line=21,column=75::AssertionError: expected 0 to be greater than 0.8%0A ❯ lib/core/verdict.test.ts:21:75%0A%0A
+
+::error file=/home/runner/work/arnfa/arnfa/lib/core/verdict.test.ts,title=lib/core/verdict.test.ts > dayVerdict > GO when now is clear and mild,line=35,column=20::AssertionError: expected 'stay' to be 'go' // Object.is equality%0A%0AExpected: "go"%0AReceived: "stay"%0A%0A ❯ lib/core/verdict.test.ts:35:20%0A%0A
+
+::error file=/home/runner/work/arnfa/arnfa/lib/core/verdict.test.ts,title=lib/core/verdict.test.ts > dayVerdict > WAIT when now is rainy but a clear window comes later,line=49,column=20::AssertionError: expected 'stay' to be 'wait' // Object.is equality%0A%0AExpected: "wait"%0AReceived: "stay"%0A%0A ❯ lib/core/verdict.test.ts:49:20%0A%0A
