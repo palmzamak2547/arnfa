@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
     const lats = incidents.map((i) => i.lat.toFixed(4)).join(",");
     const lns = incidents.map((i) => i.lng.toFixed(4)).join(",");
 
-    let weatherMap = new Map<string, OpenMeteoCurrentWeather>();
+    const weatherMap = new Map<string, OpenMeteoCurrentWeather>();
 
     try {
       const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lns}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&timezone=Asia/Bangkok`;

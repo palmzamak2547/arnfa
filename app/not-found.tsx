@@ -14,7 +14,7 @@ export default function NotFound() {
         ลิงก์อาจเก่าหรือพิมพ์ผิด — กลับไปเริ่มวางแผนวันนี้กันดีกว่า
       </p>
       <p className="font-thai text-base text-ink-faint max-w-md mb-8">
-        This page isn't in the sky — the link may be old or mistyped. Let's plan today instead.
+        This page isn&apos;t in the sky — the link may be old or mistyped. Let&apos;s plan today instead.
       </p>
       <Link
         href="/"

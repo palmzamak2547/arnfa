@@ -3,6 +3,9 @@ import { nearestBusStops } from "@/lib/data/transitGraph";
 
 const KEY = process.env.LONGDO_KEY ?? "";
 
+/** One row of a Longdo map-search result (only the fields this route reads). */
+type LongdoPlace = { lat?: string | number; lon?: string | number; name?: string };
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const lat = parseFloat(searchParams.get("lat") ?? "");
@@ -19,11 +22,11 @@ export async function GET(req: NextRequest) {
       if (r.ok) {
         const d = await r.json();
         const stations = (d.data ?? [])
-          .filter((item: any) => item.lat && item.lon)
-          .map((item: any, i: number) => ({
+          .filter((item: LongdoPlace) => item.lat && item.lon)
+          .map((item: LongdoPlace, i: number) => ({
             id: `longdo-bus-${i}-${item.lat}-${item.lon}`,
-            lat: parseFloat(item.lat),
-            lng: parseFloat(item.lon),
+            lat: parseFloat(String(item.lat)),
+            lng: parseFloat(String(item.lon)),
             nameTh: item.name ?? "ป้ายรถเมล์",
             nameEn: item.name ?? "Bus Stop",
             system: "BMTA",

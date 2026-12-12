@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import type { SeedPoi } from "@/lib/plan/buildPlan";
 import { PoiPhoto } from "@/components/PoiPhoto";
+import type { SkyState } from "@/components/SkyChip";
 import { groupOf } from "@/lib/plan/categories";
 
 const CATEGORIES = [
@@ -140,7 +141,7 @@ export function FigmaAddPlaces({ pois, boostedPoiIds, onToggleBoost, en, sky, ce
                   className="group overflow-hidden rounded-[24px] border border-hairline bg-white/80 p-3 shadow-sm hover:shadow transition-shadow flex flex-col justify-between"
                 >
                   <div className="relative aspect-[4/3] rounded-[18px] overflow-hidden mb-3 bg-surface/50 border border-hairline">
-                    <PoiPhoto poi={poi} skyState={sky as any} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <PoiPhoto poi={poi} skyState={sky as SkyState} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     
                     {/* Floating top badge */}
                     <span className="absolute top-2 left-2 rounded-full bg-ink/80 backdrop-blur-sm px-2 py-0.5 font-thai text-[0.6rem] text-paper uppercase tracking-wider">
