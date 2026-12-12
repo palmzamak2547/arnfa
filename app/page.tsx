@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Masthead } from "@/components/Masthead";
 import { SkyBackdrop } from "@/components/SkyBackdrop";
 import { HeroVideo } from "@/components/HeroVideo";
@@ -28,6 +29,10 @@ import { TatEventsStrip } from "@/components/TatEventsStrip";
 // ISR — the home renders a REAL "today's pick" from live forecast; regenerate every 30 min
 // so the Open-Meteo call is cached, not run per request.
 export const revalidate = 1800;
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 export default function Home() {
   return (

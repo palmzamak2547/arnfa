@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/partner" },
   title: "สำหรับร้านค้า — ลงร้านตามอากาศ",
   description: "มีร้านที่ดีขึ้นเมื่อฝนตกไหม? บอกโปรไฟล์อากาศของร้านให้อ่านฟ้า แล้วได้ถูกแนะนำกับคนใกล้ ๆ ตอนที่ฟ้าพาเขามา",
   openGraph: {

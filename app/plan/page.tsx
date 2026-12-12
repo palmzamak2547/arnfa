@@ -28,6 +28,8 @@ export async function generateMetadata({
   const og = `/api/og?area=${encodeURIComponent(area)}&day=${day}`;
   return {
     title,
+    // Every area and day variant of the planner points search engines at /plan.
+    alternates: { canonical: "/plan" },
     openGraph: { title, images: [{ url: og, width: 1200, height: 630 }] },
     twitter: { card: "summary_large_image", title, images: [og] },
   };
