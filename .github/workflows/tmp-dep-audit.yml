@@ -1,0 +1,30 @@
+name: tmp-dep-audit
+on:
+  push:
+    branches: ['claude/dep-audit-tmp']
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: lint
+        run: |
+          set +e
+          A="$GITHUB_WORKSPACE/.audit"; mkdir -p "$A"
+          npm ci --ignore-scripts > "$A/ci.txt" 2>&1
+          npx eslint -f json -o "$A/lint.json" . > "$A/lint.txt" 2>&1
+          TZ=UTC npm test > "$A/test-utc.txt" 2>&1
+          TZ=America/Los_Angeles npm test > "$A/test-la.txt" 2>&1
+          npx tsc --noEmit > "$A/tsc.txt" 2>&1
+          npm ls eslint-plugin-react-hooks eslint > "$A/ls.txt" 2>&1
+      - name: commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .audit
+          git commit -m "tmp: lint results" && git push
