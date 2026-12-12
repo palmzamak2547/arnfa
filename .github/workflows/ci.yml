@@ -9,8 +9,6 @@ jobs:
   test-build:
     runs-on: ubuntu-24.04
     env:
-      # verdict tests read local hours from +07:00 timestamps, so run them in Bangkok time.
-      TZ: Asia/Bangkok
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +17,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
       - run: npm test
+      - name: Test in another timezone
+        run: TZ=America/Los_Angeles npm test
       - run: npm run build
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=critical

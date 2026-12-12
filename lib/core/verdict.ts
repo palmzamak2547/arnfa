@@ -10,6 +10,7 @@
  */
 
 import type { HourlyForecast } from "@/lib/weather/types";
+import { parseHourFromISO } from "@/lib/bkkNow";
 
 export type VerdictKind = "go" | "wait" | "stay";
 
@@ -39,14 +40,18 @@ export type DayVerdict = {
 
 /** Daytime-only outdoor goodness for one hour. 0 at night. */
 export function outdoorGoodness(f: HourlyForecast): number {
-  const h = new Date(f.hourISO).getHours();
+  const h = parseHourFromISO(f.hourISO);
   if (h < 6 || h >= 19) return 0; // night — no outdoor window
   const rainRisk = f.rainProb * Math.max(0.3, f.rainIntensity); // even light rain dents a plan
   const g = 1 - rainRisk - 0.55 * f.heatIndex;
   return Math.max(0, Math.min(1, g));
 }
 
+// Forecast timestamps are Bangkok wall-clock; read HH:MM from the string so the label is the
+// same whatever timezone the server, browser or test runner is in.
 const hourLabel = (iso: string) => {
+  const m = /T(\d{1,2}):(\d{2})/.exec(iso);
+  if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
@@ -76,7 +81,8 @@ export function dayVerdict(hours: HourlyForecast[], nowIndex = 0, lookahead = 9)
   const windowLabel = bestGoodness > 0.45 ? `${hourLabel(slice[lo].hourISO)}–${endLabel(slice, hi)}` : "";
 
   const f0 = slice[0];
-  const isNight = new Date(f0.hourISO).getHours() < 6 || new Date(f0.hourISO).getHours() >= 19;
+  const h0 = parseHourFromISO(f0.hourISO);
+  const isNight = h0 < 6 || h0 >= 19;
 
   // GO — right now is good.
   if (nowGoodness >= 0.6) {

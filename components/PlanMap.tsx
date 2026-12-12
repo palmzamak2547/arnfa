@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n/useLang";
 import Map, { Marker, Popup, NavigationControl, GeolocateControl, ScaleControl, Source, Layer, type MapRef } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { MapGeoJSONFeature } from "maplibre-gl";
 import { clsx } from "clsx";
 import type { EnrichedStop } from "@/lib/plan/buildPlan";
 import type { SkyState } from "./SkyChip";
@@ -149,6 +150,15 @@ export function PlanMap({
   }, [stops, mlModes, revealed]);
 
   // Honest fallback — the plan never depends on the map rendering.
+  // Must run before the mapError early return: a hook after it would change the hook count
+  // when the map fails, and React would crash instead of showing the fallback list.
+  const activeInteractiveLayers = useMemo(() => {
+    const arr: string[] = [];
+    if (layers.has("transit")) arr.push("transit-nodes-layer", "transit-edges-layer");
+    if (layers.has("rail")) arr.push("rail-nodes-layer", "rail-edges-layer");
+    return arr;
+  }, [layers]);
+
   if (mapError) {
     return (
       <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl border border-hairline bg-surface/70 p-5">
@@ -169,13 +179,6 @@ export function PlanMap({
   const routeLayerPresent = fullPath.length >= 2 && revealed >= 2;
   const satLayer = sat === "none" ? null : GIBS_LAYERS.find((l) => l.key === sat) ?? null;
   const satDate = satLayer ? gibsDate(new Date(), satLayer.lagDays) : "";
-
-  const activeInteractiveLayers = useMemo(() => {
-    const arr: string[] = [];
-    if (layers.has("transit")) arr.push("transit-nodes-layer", "transit-edges-layer");
-    if (layers.has("rail")) arr.push("rail-nodes-layer", "rail-edges-layer");
-    return arr;
-  }, [layers]);
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-3xl border border-hairline">
@@ -201,7 +204,7 @@ export function PlanMap({
           const map = mapRef.current?.getMap();
           if (!map) return;
           
-          let features: any[] = [];
+          let features: MapGeoJSONFeature[] = [];
           if (activeInteractiveLayers.length > 0) {
             try {
               features = map.queryRenderedFeatures(e.point, {

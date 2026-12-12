@@ -76,7 +76,7 @@ type GeoState =
 export function SkyMapView() {
   const { en } = useLang();
   const mapRef = useRef<MapRef>(null);
-  const reduced = useMemo(prefersReduced, []);
+  const reduced = useMemo(() => prefersReduced(), []);
   const dayCache = useRef<Record<number, { areas: Area[]; date: string }>>({}); // prefetched days → instant switch (Map name is the react-map-gl import)
   const didPrefetch = useRef(false);
   const aliveRef = useRef(true); // guards the geolocation flow (GPS can resolve ~12s after unmount)

@@ -109,16 +109,24 @@ function usePointLayer(show: boolean, url: string, mapFn: (d: unknown) => Pt[]):
 }
 
 
-const restFn = (d: any): Pt[] => (d.areas ?? []).map((a: any) => ({ lat: a.lat, lng: a.lng, label: a.name, subTh: `ทล. ${a.route}`, subEn: `Hwy ${a.route}`, color: "#7C6F5A", emoji: "🛣️" }));
-const coolFn = (d: any): Pt[] => (d.centers ?? []).map((c: any) => ({ lat: c.lat, lng: c.lng, label: c.name, subTh: c.district ?? "", subEn: c.district ?? "", color: "#3B82C4", emoji: "❄️" }));
-const airFn = (d: any): Pt[] => (d.stations ?? []).map((s: any) => {
+// Shapes of our own /api responses, as the point layers read them.
+type RestAreaRow = { lat: number; lng: number; name: string; route: string | number };
+type CoolingRow = { lat: number; lng: number; name: string; district?: string | null };
+type AirRow = { lat: number; lng: number; stationNameTh: string; pm25: number | null; level: string; readingAt?: string | null };
+type BusStopRow = { lat: number; lng: number; nameTh: string; nameEn: string };
+type ParkRow = { lat?: unknown; lng?: unknown; name?: string | null; area?: number | string | null };
+type ParkPoint = ParkRow & { lat: number; lng: number };
+
+const restFn = (d: unknown): Pt[] => ((d as { areas?: RestAreaRow[] }).areas ?? []).map((a) => ({ lat: a.lat, lng: a.lng, label: a.name, subTh: `ทล. ${a.route}`, subEn: `Hwy ${a.route}`, color: "#7C6F5A", emoji: "🛣️" }));
+const coolFn = (d: unknown): Pt[] => ((d as { centers?: CoolingRow[] }).centers ?? []).map((c) => ({ lat: c.lat, lng: c.lng, label: c.name, subTh: c.district ?? "", subEn: c.district ?? "", color: "#3B82C4", emoji: "❄️" }));
+const airFn = (d: unknown): Pt[] => ((d as { stations?: AirRow[] }).stations ?? []).map((s) => {
   // Air4Thai is hourly — show the reading time when it's not fresh, so the dot never implies "live" on a stale value.
   const f = airFreshness(s.readingAt ?? null);
   const staleTh = f && !f.fresh ? ` — ล่าสุด ${f.hhmm}` : "";
   const staleEn = f && !f.fresh ? ` — last ${f.hhmm}` : "";
   return { lat: s.lat, lng: s.lng, label: s.stationNameTh, subTh: s.pm25 != null ? `PM2.5 ${s.pm25} ${AIR_LABEL_TH[s.level as keyof typeof AIR_LABEL_TH] ?? ""}${staleTh}` : "ไม่มีข้อมูล", subEn: s.pm25 != null ? `PM2.5 ${s.pm25} µg/m³${staleEn}` : "no data", color: AIR_COLOR[s.level as keyof typeof AIR_COLOR] ?? "#9AA0A6", emoji: "💨" };
 });
-const busFn = (d: any): Pt[] => (d.stations ?? []).map((s: any) => ({
+const busFn = (d: unknown): Pt[] => ((d as { stations?: BusStopRow[] }).stations ?? []).map((s) => ({
   lat: s.lat,
   lng: s.lng,
   label: s.nameTh,
@@ -257,13 +265,13 @@ export function MapDataLayers({ center, active, routePresent, en, underId, stops
     let cancelled = false;
     fetch("/api/bma-parks")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: any) => {
+      .then((d: { parks?: ParkRow[] }) => {
         if (cancelled) return;
         const near = (d.parks ?? [])
-          .filter((p: any) => typeof p.lat === "number" && typeof p.lng === "number")
-          .sort((a: any, b: any) => dist2(center.lat, center.lng, a.lat, a.lng) - dist2(center.lat, center.lng, b.lat, b.lng))
+          .filter((p): p is ParkPoint => typeof p.lat === "number" && typeof p.lng === "number")
+          .sort((a, b) => dist2(center.lat, center.lng, a.lat, a.lng) - dist2(center.lat, center.lng, b.lat, b.lng))
           .slice(0, 12)
-          .map((p: any) => ({ lat: p.lat, lng: p.lng, label: p.name ?? "สวน", subTh: p.area ? `${p.area} ไร่` : "", subEn: p.area ? `${p.area} rai` : "", color: "#5E8C61", emoji: "🌳" }));
+          .map((p) => ({ lat: p.lat, lng: p.lng, label: p.name ?? "สวน", subTh: p.area ? `${p.area} ไร่` : "", subEn: p.area ? `${p.area} rai` : "", color: "#5E8C61", emoji: "🌳" }));
         setParks(near);
       })
       .catch(() => { if (!cancelled) setParks([]); });
@@ -280,7 +288,7 @@ export function MapDataLayers({ center, active, routePresent, en, underId, stops
     let cancelled = false;
     fetch("/api/radar")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: any) => { if (!cancelled) setRadarTile(d.tileUrl || null); })
+      .then((d: { tileUrl?: string | null }) => { if (!cancelled) setRadarTile(d.tileUrl || null); })
       .catch(() => { if (!cancelled) setRadarTile(null); });
     return () => { cancelled = true; };
   }, [showRain]);

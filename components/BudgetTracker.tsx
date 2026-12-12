@@ -116,7 +116,6 @@ export function BudgetTracker({ sharedLinkId, en }: { sharedLinkId: string, en?:
   // Donut Chart logic
   const R = 60;
   const CIRC = 2 * Math.PI * R;
-  let dashOffset = 0;
 
   return (
     <div className="font-thai bg-surface border border-hairline rounded-[2rem] p-6 shadow-md w-full animate-in fade-in zoom-in-95 duration-200">
@@ -157,7 +156,9 @@ export function BudgetTracker({ sharedLinkId, en }: { sharedLinkId: string, en?:
                 <circle cx="70" cy="70" r={R} fill="none" stroke="var(--arnfa-hairline)" strokeWidth="12" />
                 {pieSegments.map((seg, i) => {
                   const segLen = total > 0 ? (seg.value / total) * CIRC : 0;
-                  const circle = (
+                  // Start of this segment = total length of the segments before it.
+                  const dashOffset = total > 0 ? pieSegments.slice(0, i).reduce((sum, s) => sum + (s.value / total) * CIRC, 0) : 0;
+                  return (
                     <circle key={i}
                       cx="70" cy="70" r={R}
                       fill="none" strokeLinecap="round" strokeWidth="12"
@@ -167,8 +168,6 @@ export function BudgetTracker({ sharedLinkId, en }: { sharedLinkId: string, en?:
                       className="transition-all duration-500"
                     />
                   );
-                  dashOffset += segLen;
-                  return circle;
                 })}
               </svg>
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-ink-faint">
