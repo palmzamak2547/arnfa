@@ -18,7 +18,9 @@ export async function overlayCrowd(district: SeedDistrict): Promise<SeedDistrict
     const { data, error } = await sb
       .from("poi_crowd")
       .select("poi_id, n, ok, bad, rain_ok, rain_bad")
-      .in("poi_id", ids);
+      .in("poi_id", ids)
+      .retry(false) // optional signal: one short try, as in crowdArea.ts
+      .abortSignal(AbortSignal.timeout(1500));
     if (error) return district;
     return applyCrowdRows(district, data as CrowdRow[]);
   } catch {
