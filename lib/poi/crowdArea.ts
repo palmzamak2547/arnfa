@@ -15,7 +15,8 @@ export async function getCrowdRows(): Promise<CrowdRow[] | null> {
   const sb = getServerSupabase();
   if (!sb) return null;
   try {
-    const { data, error } = await sb.from("poi_crowd").select("poi_id, n, ok, bad, rain_ok, rain_bad");
+    // an optional signal: one try. The client otherwise waits 1 + 2 + 4 s when the host is gone, and the home page waited with it
+    const { data, error } = await sb.from("poi_crowd").select("poi_id, n, ok, bad, rain_ok, rain_bad").retry(false).abortSignal(AbortSignal.timeout(1500));
     if (error) return null;
     return (data ?? []) as CrowdRow[];
   } catch {
