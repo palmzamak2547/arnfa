@@ -66,7 +66,7 @@ export function TodayPickView({ top, ranking = [] }: { top: TopArea | null; rank
             <>
               <h2 className="mb-6 text-balance font-thai-serif fs-h2 font-light leading-[1.08] text-ink">
                 {en
-                  ? (<>Every Bangkok afternoon is different — Arnfah reads the sky <span className="font-display italic text-sun">at the moment you'll arrive</span>.</>)
+                  ? (<>Every Bangkok afternoon is different — Arnfah reads the sky <span className="font-display italic text-sun">at the moment you&apos;ll arrive</span>.</>)
                   : (<>ทุกบ่ายฟ้ากรุงเทพไม่เหมือนกัน — Arnfah อ่านฟ้า <span className="font-display italic text-sun">ณ เวลาที่คุณจะไปถึง</span>.</>)}
               </h2>
               <p className="mb-7 max-w-[52ch] font-thai fs-lead leading-relaxed text-ink-muted">

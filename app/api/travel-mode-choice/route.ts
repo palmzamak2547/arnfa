@@ -5,7 +5,17 @@ import fs from "fs";
 
 export const runtime = "nodejs";
 
-function getFallbackPredictions(payload: any) {
+/** The numeric trip features the JS fallback model reads (built and validated in POST). */
+type FallbackFeatures = {
+  distance: number; // meters
+  age: number;
+  car_ownership: number;
+  driving_license: number;
+  transit_cost: number;
+  driving_cost: number;
+};
+
+function getFallbackPredictions(payload: FallbackFeatures) {
   const distKm = payload.distance / 1000.0;
   const age = payload.age;
   const car = payload.car_ownership;

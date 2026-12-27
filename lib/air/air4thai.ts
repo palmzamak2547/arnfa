@@ -15,7 +15,7 @@ import https from "https";
 
 const ENDPOINT = "https://air4thai.pcd.go.th/services/getNewAQI_JSON.php";
 
-function fetchHTTPS(url: string, signal?: AbortSignal): Promise<any> {
+function fetchHTTPS(url: string, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const agent = new https.Agent({ rejectUnauthorized: false });
     const req = https.get(
