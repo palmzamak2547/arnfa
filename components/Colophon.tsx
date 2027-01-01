@@ -5,7 +5,8 @@ import { useLang } from "@/lib/i18n/useLang";
 /**
  * Colophon — "§ ภาค ๕ · Colophon", the broadsheet's closing credits from the Arnfa brand book:
  * the four type voices, the "ink = meaning" colour legend (decoding the weather-semantic palette),
- * and the single "drift" motion note. Fully bilingual (TH/EN toggle); af-rise entrance reveals.
+ * and the single "drift" motion note, then one line that says who made Arnfah. Fully bilingual (TH/EN toggle);
+ * af-rise entrance reveals.
  */
 
 const VOICES = [
@@ -21,6 +22,8 @@ const INK = [
   { v: "--arnfa-accent-indoor-warm", th: "เข้าร่ม — สลับ", en: "Indoors — swap", note: "#D9534A — เตือน / alert" },
   { v: "--arnfa-success", th: "เคลียร์ — ไปได้", en: "Clear — go", note: "#7BA68A — ผ่าน / pass" },
 ];
+
+const CREDIT_LINK = "text-ink underline decoration-rain underline-offset-4 transition-colors hover:text-rain";
 
 function Head({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-[22px] border-b border-hairline pb-2.5 font-display text-[0.74rem] uppercase tracking-[0.18em] text-ink-faint">{children}</h3>;
@@ -85,6 +88,19 @@ export function Colophon() {
           </div>
         </div>
       </div>
+
+      {/* WHO MADE IT: named here only, never in the shared footer */}
+      <p className="af-rise mt-[clamp(30px,4vw,56px)] border-t border-hairline pt-5 font-thai text-[0.98rem] leading-[1.7] text-ink-muted">
+        {en ? "Arnfah is made by " : "อ่านฟ้าทำโดย "}
+        <a href={en ? "https://anuthindanoi.com/" : "https://anuthindanoi.com/th/"} target="_blank" rel="noopener" className={CREDIT_LINK}>
+          {en ? "Anuthin Danoi (Palm)" : "อนุทิน ดาน้อย (ปาล์ม)"}
+        </a>
+        {en ? ", a veterinary student at Chulalongkorn University, and " : " นิสิตสัตวแพทย์ จุฬาฯ และ"}
+        <a href="https://github.com/palmzamak2547/arnfa/graphs/contributors" target="_blank" rel="noopener" className={CREDIT_LINK}>
+          {en ? "contributors" : "ผู้ร่วมพัฒนา"}
+        </a>
+        {en ? "." : ""}
+      </p>
     </section>
   );
 }
