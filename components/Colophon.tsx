@@ -95,11 +95,7 @@ export function Colophon() {
         <a href={en ? "https://anuthindanoi.com/" : "https://anuthindanoi.com/th/"} target="_blank" rel="noopener" className={CREDIT_LINK}>
           {en ? "Anuthin Danoi (Palm)" : "อนุทิน ดาน้อย (ปาล์ม)"}
         </a>
-        {en ? ", a veterinary student at Chulalongkorn University, and " : " นิสิตสัตวแพทย์ จุฬาฯ และ"}
-        <a href="https://github.com/palmzamak2547/arnfa/graphs/contributors" target="_blank" rel="noopener" className={CREDIT_LINK}>
-          {en ? "contributors" : "ผู้ร่วมพัฒนา"}
-        </a>
-        {en ? "." : ""}
+        {en ? ", a veterinary student at Chulalongkorn University, and contributors." : " นิสิตสัตวแพทย์ จุฬาฯ และผู้ร่วมพัฒนา"}
       </p>
     </section>
   );
