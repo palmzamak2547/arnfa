@@ -91,11 +91,12 @@ export function Colophon() {
 
       {/* WHO MADE IT: named here only, never in the shared footer */}
       <p className="af-rise mt-[clamp(30px,4vw,56px)] border-t border-hairline pt-5 font-thai text-[0.98rem] leading-[1.7] text-ink-muted">
-        {en ? "Arnfah is made by " : "อ่านฟ้าทำโดย "}
         <a href={en ? "https://anuthindanoi.com/" : "https://anuthindanoi.com/th/"} target="_blank" rel="noopener" className={CREDIT_LINK}>
           {en ? "Anuthin Danoi (Palm)" : "อนุทิน ดาน้อย (ปาล์ม)"}
         </a>
-        {en ? ", a veterinary student at Chulalongkorn University, and contributors." : " นิสิตสัตวแพทย์ จุฬาฯ และผู้ร่วมพัฒนา"}
+        {en
+          ? ", a veterinary student at Chulalongkorn University, started Arnfah and has developed it ever since, with other contributors."
+          : " นิสิตสัตวแพทย์ จุฬาฯ เป็นผู้ริเริ่มและพัฒนาอ่านฟ้ามาจนถึงปัจจุบัน ร่วมกับผู้ร่วมพัฒนาคนอื่น ๆ"}
       </p>
     </section>
   );

@@ -2,9 +2,9 @@
 
 https://arnfa.vercel.app
 
-อ่านฟ้าทำโดย [อนุทิน ดาน้อย (ปาล์ม)](https://anuthindanoi.com/th/) นิสิตสัตวแพทย์ จุฬาฯ และผู้ร่วมพัฒนา
+[อนุทิน ดาน้อย (ปาล์ม)](https://anuthindanoi.com/th/) นิสิตสัตวแพทย์ จุฬาฯ เป็นผู้ริเริ่มและพัฒนาอ่านฟ้ามาจนถึงปัจจุบัน ร่วมกับผู้ร่วมพัฒนาคนอื่น ๆ
 
-Arnfah is made by [Anuthin Danoi (Palm)](https://anuthindanoi.com/), a veterinary student at Chulalongkorn University, and contributors.
+[Anuthin Danoi (Palm)](https://anuthindanoi.com/), a veterinary student at Chulalongkorn University, started Arnfah and has developed it ever since, with other contributors.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
