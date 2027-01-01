@@ -1,3 +1,11 @@
+# อ่านฟ้า (Arnfah)
+
+https://arnfa.vercel.app
+
+[อนุทิน ดาน้อย (ปาล์ม)](https://anuthindanoi.com/th/) นิสิตสัตวแพทย์ จุฬาฯ เป็นผู้ริเริ่มและพัฒนาอ่านฟ้ามาจนถึงปัจจุบัน ร่วมกับผู้ร่วมพัฒนาคนอื่น ๆ
+
+[Anuthin Danoi (Palm)](https://anuthindanoi.com/), a veterinary student at Chulalongkorn University, started Arnfah and has developed it ever since, with other contributors.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
